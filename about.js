@@ -689,13 +689,13 @@
         const runs = wall ? range(0, 2, 2).map(i => ({ e: drip("M0 0", "none", { stroke: POO, "stroke-width": between(1.8, 3.2) }), x: (i - 1) * size * 0.5 + between(-1, 1), long: size * between(0.9, 3) })) : [];
         const blob = sub(g); into(blob)(`M${mid(rim[n - 1], rim[0])}` + rim.map((p, i) => `Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${mid(p, rim[(i + 1) % n])}`).join("") + "Z", POO, { stroke: "none" }); into(blob)("M0 0h0", "none", { stroke: "#7d8468", "stroke-width": size * 0.42 });
         g.setAttribute("transform", `translate(${u.toFixed(1)} ${v.toFixed(1)})`); splats.push({ g, blob, runs, age: 0, stays });
-        const kept = splats.filter(s => s.stays); if (kept.length > 130) { kept[0].g.remove(); splats.splice(splats.indexOf(kept[0]), 1); }
+        const kept = splats.filter(s => s.stays); if (kept.length > 240) { kept[0].g.remove(); splats.splice(splats.indexOf(kept[0]), 1); }
       };
       const sub = g => { const e = add("g"); g.append(e); return e; };
       const poop = (u, v, to, size, stays, wall) => { const e = add("path", { fill: POO, stroke: "none", d: "M0 -9C1 -4 4 -1 4 2A4 4 0 0 1 -4 2C-4 -1 -1 -4 0 -9Z" }); falling.append(e); drops.push({ e, u, v, to: Math.max(to, v + 4), size, stays, wall, fall: stays ? 260 : 30 }); };
       const digest = dt => {
         falling.setAttribute("transform", mess.getAttribute("transform"));
-        for (let n = raid > 0 ? Math.floor(20 * dt + Math.random()) : 0; n > 0; n--) {      // the swarm aims for the building
+        for (let n = raid > 0 ? Math.floor(40 * dt + Math.random()) : 0; n > 0; n--) {      // the swarm aims for the building
           const u = between(-1, 1) * Math.min(306, low), pick = Math.random(), v = pick < 0.55 ? roof(u) + between(0, 12) : pick < 0.87 ? between(-14, 104) : between(134, 190); poop(u, v - between(120, 240), v, between(5, 12), true, v < 128);
         }
         raid = Math.max(0, raid - dt);
@@ -703,7 +703,7 @@
         for (let n = splats.length - 1; n >= 0; n--) {
           const s = splats[n]; if (s.done && s.stays) continue; s.age += dt; const t = Math.min(1, s.age / 0.28), slide = 1 - Math.exp(-s.age * 1.6);
           if (s.age < 4) { s.blob.setAttribute("transform", `scale(${(0.3 + 0.7 * t + 0.35 * Math.sin(Math.PI * t)).toFixed(2)} ${(0.3 + 0.7 * t).toFixed(2)})`); s.runs.forEach(r => r.e.setAttribute("d", `M${r.x.toFixed(1)} 0V${(r.long * slide).toFixed(1)}`)); } else s.done = true;
-          if (!s.stays && s.age > 22) { s.g.setAttribute("opacity", Math.max(0, 1 - (s.age - 22) / 3)); if (s.age > 25) { s.g.remove(); splats.splice(n, 1); } }
+          if (!s.stays && s.age > 13) { s.g.setAttribute("opacity", Math.max(0, 1 - (s.age - 13) / 3)); if (s.age > 16) { s.g.remove(); splats.splice(n, 1); } }
         }
       };
       const BODY = new Path2D(birds[1].g.children[0].getAttribute("d")), WING = new Path2D(birds[1].g.children[1].getAttribute("d"));
@@ -734,7 +734,7 @@
             pen.fillStyle = "#b9bfc6"; pen.fill(BODY); pen.stroke(BODY);
             pen.translate(0, -4); pen.scale(1.3, 2.6 * Math.sin(age * m.beat + m.a) || 0.01); pen.fillStyle = "#7f8992"; pen.fill(WING); pen.stroke(WING);
           }
-          if (age > 0.3 && age < LAST + 0.4) for (let n = Math.floor(70 * dt + Math.random()); n > 0; n--) { const m = mob[Math.floor(Math.random() * mob.length)]; if (age > m.wait) plops.push({ x: m.p[0], y: m.p[1] + 6 * m.size, v: 60, r: 2.2 * m.size }); }
+          if (age > 0.3 && age < LAST + 0.4) for (let n = Math.floor(150 * dt + Math.random()); n > 0; n--) { const m = mob[Math.floor(Math.random() * mob.length)]; if (age > m.wait) plops.push({ x: m.p[0], y: m.p[1] + 6 * m.size, v: 60, r: 2.2 * m.size }); }
           pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.fillStyle = POO; pen.lineWidth = 1;
           for (const o of plops) { o.v += 1300 * dt; o.y += o.v * dt; if (o.y > T + 40) continue; pen.beginPath(); pen.ellipse(o.x, o.y, o.r, o.r * (1.3 + o.v / 700), 0, 0, 7); pen.fill(); pen.stroke(); }
           if (age < LAST + GONE) requestAnimationFrame(run); else { over.remove(); settle(); }
@@ -792,7 +792,7 @@
         time += dt; bored -= dt; angry = Math.max(0, angry - dt);
         if (!still.matches) {
           digest(dt); urge -= dt;
-          if (urge <= 0 && !angry) { urge = between(0.8, 2.4); const ready = flock.filter(b => !b.away && !b.strain), high = ready.filter(b => b.t < 1 || !spots[b.spot][2]), from = high.length && Math.random() < 0.65 ? high : ready; if (from.length) from[Math.floor(Math.random() * from.length)].strain = 0.55; }
+          if (urge <= 0 && !angry) { urge = between(0.2, 0.7); const ready = flock.filter(b => !b.away && !b.strain), high = ready.filter(b => b.t < 1 || !spots[b.spot][2]), from = high.length && Math.random() < 0.65 ? high : ready; if (from.length) from[Math.floor(Math.random() * from.length)].strain = 0.55; }
         }
         const close = active ? Math.hypot(s.gx - king.p[0], s.gy - king.p[1] + 6) : 999, reach = half > 420 ? 34 : 46;
         if (!angry && close > reach + 30) armed = true;      // one swarm per visit, however long the cursor stays
