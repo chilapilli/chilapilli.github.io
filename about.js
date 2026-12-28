@@ -249,7 +249,7 @@
 
     /* Each dart misses by a normally distributed amount. Its sideways miss drops into a column, and the columns build a bell curve. */
     darts(add) {
-      const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], MM = 1.09, SPREAD = 24, BIN = 12, FULL = 80;
+      const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], MM = 1.09, SPREAD = 24, BIN = 12, FULL = 80, MOST = 600;
       const board = add("g"), on = (tag, attrs) => { const e = add(tag, attrs); board.append(e); return e; };
       for (const r of [6.35, 15.9, 99, 107, 162, 170]) on("circle", { r: r * MM, "stroke-width": 1.6 });
       on("path", { "stroke-width": 1.6, d: ORDER.map((_, i) => { const t = (i + 0.5) * Math.PI / 10; return line([[15.9 * MM * Math.sin(t), -15.9 * MM * Math.cos(t)], [170 * MM * Math.sin(t), -170 * MM * Math.cos(t)]]); }).join("") });
@@ -258,23 +258,21 @@
       const heap = add("path"), bell = add("path", { "stroke-width": 3 }), base = add("path", { "stroke-width": 1.6 });
       const words = ["missed left", "spot on", "missed right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; });
       const r = random(8);
-      let aim = [0, 0], misses = [], hits = [], wait = 0, was = false;
-      const toss = drop => { const m = [normal(r) * SPREAD, normal(r) * SPREAD]; misses.push({ bin: clamp(Math.round(m[0] / BIN), -6, 6), fall: drop }); hits.push([aim[0] + m[0] * MM, aim[1] + m[1] * MM]); if (misses.length > FULL) misses.shift(); if (hits.length > FULL) hits.shift(); };
+      let aim = [0, 0], misses = [], hits = [], wait = 0, begun = false;
+      const toss = drop => { const m = [normal(r) * SPREAD, normal(r) * SPREAD]; misses.push({ bin: clamp(Math.round(m[0] / BIN), -6, 6), fall: drop }); hits.push([aim[0] + m[0] * MM, aim[1] + m[1] * MM]); if (misses.length > MOST) { misses.shift(); hits.shift(); } };
       while (misses.length < FULL) toss(0);
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
         const wide = s.half > 420, k = wide ? 1 : 0.55, cx = wide ? -Math.min(300, s.half - 330) : 0, cy = wide ? 0 : -108;
-        const hx = wide ? Math.min(230, s.half - 330) : 0, floor = wide ? 172 : 192, col = Math.min(30, (s.half - 20) / 6.5), row = wide ? 17.5 : 9.2;
+        const hx = wide ? Math.min(230, s.half - 330) : 0, floor = wide ? 172 : 192, col = Math.min(30, (s.half - 20) / 6.5), many = Math.max(FULL, misses.length), row = (wide ? 17.5 : 9.2) * FULL / many;
         if (active) {
           let ax = (s.gx - cx) / k, ay = (s.gy - cy) / k; const far = Math.hypot(ax, ay) / (170 * MM);
           if (far > 1) { ax /= far; ay /= far; }
-          if (!was) { misses = []; hits = []; wait = 0; }
-          if (Math.hypot(ax - aim[0], ay - aim[1]) > 25) hits = [];
-          if (!hits.length) aim = [ax, ay];
+          if (!begun) { misses = []; hits = []; begun = true; }      // clear the example once, then keep every dart
+          aim = [ax, ay];
           wait -= dt;
-          if (still.matches) while (misses.length < FULL || !hits.length) toss(0);
+          if (still.matches) for (let i = 0; i < 4; i++) toss(0);
           else if (wait <= 0) { toss(1); wait = 0.07; }
         }
-        was = active;
         board.setAttribute("transform", `translate(${cx} ${cy}) scale(${k})`);
         stuck.setAttribute("d", dots(hits));
         target.setAttribute("d", `M${aim[0] - 19} ${aim[1]}a19 19 0 1 0 38 0a19 19 0 1 0 -38 0`);
@@ -285,7 +283,7 @@
           m.fall = Math.max(0, m.fall - dt * 2.6); if (m.fall) falling = true;
           return [hx + m.bin * col, end + (Math.min(top, end) - end) * (1 - (1 - m.fall) ** 2)];
         })));
-        const peak = FULL * BIN / SPREAD / Math.sqrt(2 * Math.PI);
+        const peak = many * BIN / SPREAD / Math.sqrt(2 * Math.PI);
         bell.setAttribute("d", line(range(-6.4, 6.4, 90).map(b => [hx + b * col, floor - (peak * Math.exp(-((b * BIN / SPREAD) ** 2) / 2) + 0.4) * row])));
         base.setAttribute("d", line([[hx - 6.5 * col, floor], [hx + 6.5 * col, floor]]));
         words.forEach((e, i) => { e.setAttribute("x", hx + (i - 1) * 6.4 * col); e.setAttribute("y", floor + (wide ? 30 : 24)); e.setAttribute("style", `font-size:${wide ? 21 : 18}px`); });
