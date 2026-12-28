@@ -199,11 +199,23 @@
       } };
     },
 
-    /* k-means. Every stop joins its nearest centre and every centre moves to the middle of its stops, except the one under the cursor. */
-    buses(add) {
+    /* k-means. Every stop joins its nearest centre and every centre moves to the middle of its stops, except the one under the cursor.
+       The slider adds a centre at the stop furthest from all the others, or takes the newest one away. */
+    buses(add, box, wake) {
       const spokes = add("path", { "stroke-width": 1.6, opacity: 0.6 }), stops = add("path", { "stroke-width": 7 });
       const rings = add("path", { "stroke-width": 26 }), holes = add("path", { "stroke-width": 19, class: "hollow" }), mine = add("path", { "stroke-width": 26 });
-      let half = 0, points, centres;
+      const slider = box.querySelector("input"), shown = box.querySelector("output");
+      let half = 0, points, centres, chosen = 0;
+      slider.addEventListener("input", () => {
+        chosen = +slider.value; shown.textContent = chosen;
+        while (centres.length > chosen) centres.pop();
+        while (centres.length < chosen) {
+          const gap = p => Math.min(...centres.map(c => Math.hypot(p[0] - c[0], p[1] - c[1])));
+          centres.push([...points.reduce((a, b) => gap(b) > gap(a) ? b : a)]);
+        }
+        wake();
+      });
+      slider.addEventListener("keydown", e => e.stopPropagation());
       const nearest = p => { let b = 0, m = Infinity; centres.forEach((c, i) => { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; if (d < m) { m = d; b = i; } }); return b; };
       const settle = (rate, held) => {
         const sum = centres.map(() => [0, 0, 0]), of = points.map(nearest);
@@ -224,8 +236,8 @@
             if (r() < 0.2) return [(r() * 2 - 1) * w, (r() * 2 - 1) * 205];
             const t = towns[Math.floor(r() * towns.length)]; return [clamp(t[0] + normal(r) * t[2], -w, w), clamp(t[1] + normal(r) * t[2], -208, 208)];
           });
-          const k = Math.round(4 + half / 130);
-          centres = range(0, k - 1, k - 1).map(i => [...points[Math.floor((i + 0.5) * points.length / k)]]);
+          const k = chosen || Math.min(+slider.max, Math.round(4 + half / 130)); slider.value = k; shown.textContent = k;
+          centres = Array.from({ length: k }, (_, i) => [...points[Math.floor((i + 0.5) * points.length / k)]]);
           for (let i = 0; i < 40; i++) settle(1, false);
         }
         if (active) centres[0] = [s.gx, s.gy];
@@ -426,7 +438,7 @@
       const e = document.createElementNS(NS, tag);
       for (const k in attrs) e.setAttribute(k, attrs[k]);
       svg.append(e); return e;
-    });
+    }, box, () => wake());
     box.prepend(svg);
     let x = 0, y = 0, gx = 0, gy = 0, active = false, frame = 0, last = 0;
     const tick = t => {

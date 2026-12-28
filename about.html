@@ -60,6 +60,10 @@ main p+p{margin-top:.7em}
 .bar{display:flex;align-items:center;gap:10px;min-height:44px}
 .stage .bar button{flex:none;width:auto;height:42px;padding:0 16px}.stage .bar .run{min-width:132px;background:#fff;color:var(--ink)}.stage .bar .run:hover{background:var(--ink);color:#fff}
 .say{padding-left:8px;font-size:19px}
+.amount{position:absolute;right:var(--g);top:calc(var(--sh) + 8px);display:flex;align-items:center;gap:12px;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}.amount output{width:1.3em;text-align:right}
+.amount input{-webkit-appearance:none;appearance:none;width:clamp(120px,18vw,260px);height:32px;margin:0;background:linear-gradient(#fff,#fff) center/100% 2.6px no-repeat;cursor:pointer}
+.amount input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:#fff;border:0;border-radius:0}.amount input::-moz-range-thumb{width:22px;height:22px;background:#fff;border:0;border-radius:0}
+.amount input:focus-visible{outline:3px solid var(--physics);outline-offset:3px}
 footer{display:flex;gap:1.2em}
 @media(max-width:1050px){.list{gap:3px;--step:33px}.stage{--sh:clamp(330px,50vh,540px)}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.boys .head{text-align:right}.girls .head{padding:0}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.stage .list button{width:30px;height:30px;font-size:14px}}
 @media(max-width:800px){.stage{--sh:min(52vh,94vw)}.stage button{top:auto;bottom:16px;width:48px;height:48px}.stage p{min-height:206px;padding-bottom:78px}.next{right:auto;left:calc(var(--g) + 56px)}.count{bottom:30px}h1{font-size:17.2vw}main div{grid-column:1/-1}}
@@ -77,9 +81,9 @@ footer{display:flex;gap:1.2em}
 <div class="graphic" data-graphic="darts" hidden><p><b>Darts</b>I did a project building a dartboard that keeps score with cameras. Keep throwing and your misses stack up into a bell curve.</p></div>
 <div class="graphic" data-graphic="football" hidden><p><b>Football</b>I did a hackathon project working out who has the ball in a real match. Here, each player gets the space they’re closest to.</p></div>
 <div class="graphic" hidden><div class="match"></div><p><b>Love</b>I wrote a maths essay about finding love. Drag the letters to set who likes who, then match them with the Gale-Shapley algorithm.</p></div>
-<div class="graphic" data-graphic="buses" hidden><p><b>Buses</b>I did a project grouping 140,000 bus stops with k-means clustering. Move one of the centres and the stops regroup.</p></div>
+<div class="graphic" data-graphic="buses" hidden><p><b>Buses</b>I did a project grouping 140,000 bus stops with k-means clustering. Move a centre or add more, and the stops regroup.</p><label class="amount">Centres<input type="range" min="1" max="15" value="9"><output>9</output></label></div>
 <div class="graphic" data-graphic="light" hidden><p><b>Light</b>I did a project for a CERN competition, planning an experiment on this. Outrun your own light and it piles up into a cone.</p></div>
-<div class="graphic" data-graphic="wells" hidden><p><b>Well logs</b>I did a project with two teammates tracing the curves on a thousand of these scans. The line finds the best path through the mess.</p></div>
+<div class="graphic" data-graphic="wells" hidden><p><b>Well logs</b>I did a project with a teammate tracing the curves on a thousand of these scans. The line finds the best path through the mess.</p></div>
 <span class="count" aria-hidden="true">1/10</span>
 <button class="prev" type="button" aria-label="Previous drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12H3M11 4l-8 8 8 8"/></svg></button><button class="next" type="button" aria-label="Next drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19M13 4l8 8-8 8"/></svg></button>
 </div>
@@ -89,6 +93,6 @@ footer{display:flex;gap:1.2em}
 <p>Found a mistake, or just want to say hi? <a href="mailto:chi.tsang.25@ucl.ac.uk">Send me an email</a>. There’s also <a href="matthew-tsang-cv.pdf">my CV</a>.</p>
 </div></main>
 <footer><a href="matthew-tsang-cv.pdf">CV</a><a href="https://github.com/chilapilli" rel="me">GitHub</a><a href="https://www.linkedin.com/in/matthewtsang056" rel="me">LinkedIn</a></footer>
-<script src="about.js?v=b26c0298"></script>
+<script src="about.js?v=e5c10d7f"></script>
 </body>
 </html>
