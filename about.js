@@ -290,46 +290,55 @@
       } };
     },
 
-    /* Each dart misses by a normally distributed amount. Its sideways miss drops into a column, and the columns build a bell curve. */
+    /* Each dart misses by a normally distributed amount. It then drops into a column for how far left or right it landed,
+       at the same scale as the board. The line is the shape to expect from everywhere you have aimed. */
     darts(add) {
-      const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], MM = 1.09, SPREAD = 24, BIN = 12, FULL = 80, MOST = 600;
+      const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], MM = 1.09, SPREAD = 26, BIN = 14, EDGE = 16, FULL = 80, MOST = 600;
       const board = add("g"), on = (tag, attrs) => { const e = add(tag, attrs); board.append(e); return e; };
       for (const r of [6.35, 15.9, 99, 107, 162, 170]) on("circle", { r: r * MM, "stroke-width": 1.6 });
       on("path", { "stroke-width": 1.6, d: ORDER.map((_, i) => { const t = (i + 0.5) * Math.PI / 10; return line([[15.9 * MM * Math.sin(t), -15.9 * MM * Math.cos(t)], [170 * MM * Math.sin(t), -170 * MM * Math.cos(t)]]); }).join("") });
       ORDER.forEach((n, i) => { const t = i * Math.PI / 10; on("text", { x: 204 * Math.sin(t), y: -204 * Math.cos(t) + 6, style: "font-size:17px", "text-anchor": "middle" }).textContent = n; });
       const stuck = on("path", { "stroke-width": 11 }), target = on("path", { "stroke-width": 3 });
-      const heap = add("path"), bell = add("path", { "stroke-width": 3 }), base = add("path", { "stroke-width": 1.6 });
-      const words = ["missed left", "spot on", "missed right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; });
+      const heap = add("path"), bell = add("path", { "stroke-width": 3 }), base = add("path", { "stroke-width": 1.6 }), here = add("path", { "stroke-width": 2, "stroke-dasharray": "2 8" });
+      const words = ["left", "middle", "right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; });
       const r = random(8);
-      let aim = [0, 0], misses = [], hits = [], wait = 0, begun = false;
-      const toss = drop => { const m = [normal(r) * SPREAD, normal(r) * SPREAD]; misses.push({ bin: clamp(Math.round(m[0] / BIN), -6, 6), fall: drop }); hits.push([aim[0] + m[0] * MM, aim[1] + m[1] * MM]); if (misses.length > MOST) { misses.shift(); hits.shift(); } };
-      while (misses.length < FULL) toss(0);
+      const grid = range(-EDGE - 0.5, EDGE + 0.5, 132), expect = grid.map(() => 0);
+      let aim = [0, 0], darts = [], wait = 0, begun = false;
+      const count = (x, sign) => grid.forEach((b, i) => { expect[i] += sign * BIN / SPREAD / Math.sqrt(2 * Math.PI) * Math.exp(-(((b * BIN - x) / SPREAD) ** 2) / 2); });
+      const toss = drop => {
+        const at = [aim[0] + normal(r) * SPREAD, aim[1] + normal(r) * SPREAD];
+        darts.push({ at, from: aim[0], bin: clamp(Math.round(at[0] / BIN), -EDGE, EDGE), fall: drop }); count(aim[0], 1);
+        if (darts.length > MOST) count(darts.shift().from, -1);
+      };
+      while (darts.length < FULL) toss(0);
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
-        const wide = s.half > 420, k = wide ? 1 : 0.55, cx = wide ? -Math.min(300, s.half - 330) : 0, cy = wide ? 0 : -108;
-        const hx = wide ? Math.min(230, s.half - 330) : 0, floor = wide ? 172 : 192, col = Math.min(30, (s.half - 20) / 6.5), many = Math.max(FULL, misses.length), row = (wide ? 17.5 : 9.2) * FULL / many;
+        const wide = s.half > 420, k = wide ? Math.min(1, (2 * s.half - 220) / 930) : 0.55, col = BIN * k;
+        const cx = wide ? -Math.min(300, s.half - 110 - 222 * k) : 0, cy = wide ? 0 : -108, hx = wide ? Math.min(250, s.half - 110 - 228 * k) : 0, floor = wide ? 172 : 192;
         if (active) {
           let ax = (s.gx - cx) / k, ay = (s.gy - cy) / k; const far = Math.hypot(ax, ay) / (170 * MM);
           if (far > 1) { ax /= far; ay /= far; }
-          if (!begun) { misses = []; hits = []; begun = true; }      // clear the example once, then keep every dart
+          if (!begun) { darts = []; expect.fill(0); begun = true; }      // clear the example once, then keep every dart
           aim = [ax, ay];
           wait -= dt;
           if (still.matches) for (let i = 0; i < 4; i++) toss(0);
           else if (wait <= 0) { toss(1); wait = 0.07; }
         }
         board.setAttribute("transform", `translate(${cx} ${cy}) scale(${k})`);
-        stuck.setAttribute("d", dots(hits));
+        stuck.setAttribute("d", dots(darts.map(d => d.at)));
         target.setAttribute("d", `M${aim[0] - 19} ${aim[1]}a19 19 0 1 0 38 0a19 19 0 1 0 -38 0`);
-        const count = {}; let falling = false;
-        heap.setAttribute("stroke-width", wide ? 14 : 8);
-        heap.setAttribute("d", dots(misses.map(m => {
-          const n = count[m.bin] = (count[m.bin] || 0) + 1, end = floor - (n - 0.35) * row, top = wide ? -190 : 20;
-          m.fall = Math.max(0, m.fall - dt * 2.6); if (m.fall) falling = true;
-          return [hx + m.bin * col, end + (Math.min(top, end) - end) * (1 - (1 - m.fall) ** 2)];
+        const piles = {}; let falling = false, tall = 17;
+        for (const d of darts) tall = Math.max(tall, d.pile = piles[d.bin] = (piles[d.bin] || 0) + 1);
+        const row = (wide ? 16.5 : 9) * 17 / Math.max(tall, ...expect);
+        heap.setAttribute("stroke-width", col * 0.82);
+        heap.setAttribute("d", dots(darts.map(d => {
+          const end = floor - (d.pile - 0.35) * row, top = wide ? -190 : 20;
+          d.fall = Math.max(0, d.fall - dt * 2.6); if (d.fall) falling = true;
+          return [hx + d.bin * col, end + (Math.min(top, end) - end) * (1 - (1 - d.fall) ** 2)];
         })));
-        const peak = many * BIN / SPREAD / Math.sqrt(2 * Math.PI);
-        bell.setAttribute("d", line(range(-6.4, 6.4, 90).map(b => [hx + b * col, floor - (peak * Math.exp(-((b * BIN / SPREAD) ** 2) / 2) + 0.4) * row])));
-        base.setAttribute("d", line([[hx - 6.5 * col, floor], [hx + 6.5 * col, floor]]));
-        words.forEach((e, i) => { e.setAttribute("x", hx + (i - 1) * 6.4 * col); e.setAttribute("y", floor + (wide ? 30 : 24)); e.setAttribute("style", `font-size:${wide ? 21 : 18}px`); });
+        bell.setAttribute("d", line(grid.map((b, i) => [hx + b * col, floor - (expect[i] + 0.4) * row])));
+        base.setAttribute("d", line([[hx - (EDGE + 0.5) * col, floor], [hx + (EDGE + 0.5) * col, floor]]));
+        here.setAttribute("d", active ? line([[hx + aim[0] * k, floor], [hx + aim[0] * k, wide ? -190 : 16]]) : "M0 0");
+        words.forEach((e, i) => { e.setAttribute("x", hx + (i - 1) * (EDGE + 0.5) * col); e.setAttribute("y", floor + (wide ? 30 : 24)); e.setAttribute("style", `font-size:${wide ? 21 : 18}px`); });
         return active && !still.matches || falling;
       } };
     },
