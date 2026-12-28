@@ -1,4 +1,4 @@
-/* Nine drawings that follow the cursor, and a matching game.
+/* Thirteen drawings that follow the cursor, and a matching game.
    Drawing units: the height is always 460, the width varies. */
 (() => {
   const NS = "http://www.w3.org/2000/svg", H = 230;
@@ -247,6 +247,182 @@
         const others = dots(centres.slice(1));
         rings.setAttribute("d", others); holes.setAttribute("d", others); mine.setAttribute("d", dots([centres[0]]));
         return moved > 0.2;
+      } };
+    },
+
+    /* Tones as pitch curves on the usual five-level scale. The drawn line is compared with every tone and the closest one in each language lights up. */
+    tones(add, box, wake) {
+      const SETS = [
+        ["Mandarin “ma”", [["媽", "mother", 5, 5], ["麻", "hemp", 3, 5], ["馬", "horse", 2, 1, 4], ["罵", "scold", 5, 1]]],
+        ["Cantonese “si”", [["詩", "poem", 5, 5], ["史", "history", 2, 5], ["試", "try", 3, 3], ["時", "time", 2, 1], ["市", "market", 2, 3], ["事", "matter", 2, 2]]]
+      ];
+      const levels = add("path", { "stroke-width": 1.4, opacity: 0.45 }), ink = add("path", { "stroke-width": 8 }), pen = add("path", { "stroke-width": 20 });
+      const say = (t, anchor = "start") => { const e = add("text", { "text-anchor": anchor }); e.textContent = t; return e; };
+      const high = say("high"), low = say("low"), hint = say("draw a tone here", "middle");
+      const rows = SETS.map(([name, words]) => ({ name: say(name), cells: words.map(([char, means, ...path]) => ({ path, back: add("rect", { stroke: "none", fill: "#fff" }), curve: add("path", { "stroke-width": 3 }), char: say(char, "middle"), means: say(means, "middle") })) }));
+      const at = (path, t) => { const k = clamp(t, 0, 1) * (path.length - 1), i = Math.min(path.length - 2, Math.floor(k)); return path[i] + (path[i + 1] - path[i]) * (k - i); };
+      const TIMES = range(0, 1, 12), DEMO = [[2, 1, 4], [5, 1], [2, 5], [5, 5]];
+      let trace = [], drawing = false, touched = false, time = 0, area, size;
+      const inside = () => [clamp(size.gx, area[0], area[1]), clamp(size.gy, area[2] - 14, area[3] + 14)];
+      const best = cells => {       // the closest tone, judged on both pitch and shape
+        const far = [0]; for (let i = 1; i < trace.length; i++) far.push(far[i - 1] + Math.abs(trace[i][0] - trace[i - 1][0]) + 0.02 * Math.abs(trace[i][1] - trace[i - 1][1]));
+        const end = far[far.length - 1]; let i = 0;
+        const mine = TIMES.map(t => { while (i < far.length - 2 && far[i + 1] < t * end) i++; const f = clamp((t * end - far[i]) / (far[i + 1] - far[i] || 1), 0, 1); return 5 - 4 * (trace[i][1] + f * (trace[i + 1][1] - trace[i][1]) - area[2]) / (area[3] - area[2]); });
+        const mean = v => v.reduce((a, b) => a + b) / v.length, score = c => { const d = TIMES.map((t, k) => mine[k] - at(c.path, t)), m = mean(d); return mean(d.map(v => v * v)) + 1.5 * mean(d.map(v => (v - m) ** 2)); };
+        return cells.reduce((a, b) => score(b) < score(a) ? b : a);
+      };
+      box.addEventListener("pointerdown", e => {
+        const svg = e.target.closest("svg"); if (!svg || e.button) return;
+        if (size.gx < area[0] - 30 || size.gx > area[1] + 30 || size.gy < area[2] - 30 || size.gy > area[3] + 30) return;
+        svg.setPointerCapture(e.pointerId); touched = drawing = true; trace = [inside()]; wake();
+      });
+      box.addEventListener("pointermove", () => { if (!drawing) return; const p = inside(), q = trace[trace.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 3) trace.push(p); wake(); });
+      for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, () => { drawing = false; });
+      return { home: () => [0, 0], draw(s, x, y, dt) {
+        const wide = s.half > 420, cell = wide ? Math.min(86, (2 * s.half - 270) * 0.55 / 6) : (2 * s.half - 24) / 6, side = wide ? 125 : 12;
+        const next = wide ? [-s.half + side + 48, s.half - side - 6 * cell - 45, -140, 140] : [-s.half + 58, s.half - 14, -205, -45];
+        if (area && next.some((v, i) => v !== area[i])) { trace = []; time = 0; }
+        area = next; size = s;
+        const [l, rt, t, b] = area, Y = v => b - (v - 1) / 4 * (b - t);
+        let demo = !touched && !still.matches;
+        if (!touched) {             // until someone draws, show a few tones being drawn
+          time += dt; const turn = still.matches ? 0 : Math.floor(time / 3) % DEMO.length, done = still.matches ? 1 : clamp((time % 3) / 1.3, 0, 1);
+          trace = range(0, done, 30).map(u => [l + (rt - l) * (0.14 + 0.72 * u), Y(at(DEMO[turn], u))]);
+        }
+        const long = trace.length > 1 && Math.hypot(Math.max(...trace.map(p => p[0])) - Math.min(...trace.map(p => p[0])), Math.max(...trace.map(p => p[1])) - Math.min(...trace.map(p => p[1]))) > 40;
+        levels.setAttribute("d", range(1, 5, 4).map(v => line([[l, Y(v)], [rt, Y(v)]])).join(""));
+        ink.setAttribute("d", trace.length > 1 ? line(trace) : "M0 0"); pen.setAttribute("d", trace.length ? dots([trace[trace.length - 1]]) : "M0 0");
+        ink.setAttribute("opacity", trace.length > 1 ? 1 : 0); pen.setAttribute("opacity", trace.length ? 1 : 0);
+        const put = (e, px, py, font, fill = "#fff") => { e.setAttribute("x", px); e.setAttribute("y", py); e.setAttribute("style", `font-size:${font}px;fill:${fill}`); };
+        put(high, l - 48, Y(5) + 6, 18); put(low, l - 48, Y(1) + 6, 18); put(hint, (l + rt) / 2, wide ? b + 42 : b + 28, 18);
+        rows.forEach((row, n) => {
+          const left = wide ? s.half - side - 6 * cell : -s.half + side, top = wide ? -190 + n * 200 : 14 + n * 110, tall = wide ? 142 : 80, win = long && best(row.cells);
+          put(row.name, left, top, wide ? 22 : 18);
+          row.cells.forEach((c, i) => {
+            const cx = left + (i + 0.5) * cell, on = c === win, fill = on ? "#111" : "#fff", w = cell * 0.27, mid = top + (wide ? 38 : 20), h = wide ? 7 : 4;
+            c.back.setAttribute("x", cx - cell / 2 + 2); c.back.setAttribute("y", top + (wide ? 12 : 6)); c.back.setAttribute("width", cell - 4); c.back.setAttribute("height", tall - 8); c.back.setAttribute("opacity", on ? 1 : 0);
+            c.curve.setAttribute("d", line(c.path.map((v, k) => [cx - w + 2 * w * k / (c.path.length - 1), mid - (v - 3) * h]))); c.curve.setAttribute("stroke", fill);
+            put(c.char, cx, top + (wide ? 100 : 58), wide ? Math.min(42, cell * 0.55) : 28, fill); put(c.means, cx, top + (wide ? 129 : 75), wide ? Math.min(17, cell * 0.235) : 15.5, fill);
+          });
+        });
+        return demo;
+      } };
+    },
+
+    /* Nearest bus stop with a k-d tree. The map is cut into boxes, and any box further away than the best stop so far is skipped. */
+    stops(add) {
+      const road = add("path", { "stroke-width": 9, opacity: 0.2 }), boxes = add("path", { "stroke-width": 1.2, opacity: 0.45 }), looked = add("path", { class: "tint strong" });
+      const all = add("path", { "stroke-width": 8 }), walk = add("path", { "stroke-width": 4 }), ring = add("circle", { r: 13, "stroke-width": 4 }), you = add("circle", { r: 13, class: "ball" });
+      const buses = range(1, 9, 8).map(() => add("path", { class: "ball", d: "M-19 -9H15Q19 -9 19 -5V9H-19ZM-13 -4H-6M-2 -4H5M9 -4H14" })), text = add("text", { style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:22px" });
+      let half = 0, routes, points, tree, time = 0;
+      const build = (pts, x0, y0, x1, y1) => {
+        const box = [x0, y0, x1, y1]; if (pts.length <= 3) return { box, pts };
+        const axis = x1 - x0 > y1 - y0 ? 0 : 1, by = [...pts].sort((a, b) => a[axis] - b[axis]), m = by.length >> 1, cut = (by[m - 1][axis] + by[m][axis]) / 2;
+        return { box, kids: axis ? [build(by.slice(0, m), x0, y0, x1, cut), build(by.slice(m), x0, cut, x1, y1)] : [build(by.slice(0, m), x0, y0, cut, y1), build(by.slice(m), cut, y0, x1, y1)] };
+      };
+      const gap = ([x0, y0, x1, y1], p) => Math.hypot(Math.max(x0 - p[0], 0, p[0] - x1), Math.max(y0 - p[1], 0, p[1] - y1));
+      const rect = ([x0, y0, x1, y1]) => `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z`;
+      const leaves = n => n.kids ? n.kids.flatMap(leaves) : [n];
+      return { home: s => [0.12 * s.half, -52], draw(s, x, y, dt) {
+        if (half !== s.half) {
+          half = s.half; const across = Math.max(2, Math.round(half / 150));
+          routes = [...[-142, 4, 138].map((c, i) => u => [u, c + 30 * Math.sin(u / 95 + i * 2.1) + 14 * Math.sin(u / 41 + i)]), ...range(1, across, across - 1).map(i => u => [-half + (i - 0.5) * 2 * half / across + 34 * Math.sin(u / 80 + i * 1.8), u])].map((f, i) => ({ f, end: i < 3 ? half : 230 }));
+          points = routes.flatMap(({ f, end }, i) => { const out = []; for (let u = -end + 22 + i * 7 % 30; u < end - 10; u += 54) { const p = f(u); if (Math.abs(p[0]) < half - 8 && Math.abs(p[1]) < 222) out.push(p); } return out; });
+          tree = build(points, -half, -H, half, H);
+          road.setAttribute("d", routes.map(({ f, end }) => line(range(-end - 10, end + 10, 90).map(f))).join("")); boxes.setAttribute("d", leaves(tree).map(n => rect(n.box)).join("")); all.setAttribute("d", dots(points));
+        }
+        time += dt;
+        const p = [x, y], seen = []; let near, best = Infinity, checked = 0;
+        const search = n => {
+          if (gap(n.box, p) >= best) return;
+          if (n.kids) { [...n.kids].sort((a, b) => gap(a.box, p) - gap(b.box, p)).forEach(search); return; }
+          seen.push(n.box); for (const q of n.pts) { checked++; const d = Math.hypot(q[0] - x, q[1] - y); if (d < best) { best = d; near = q; } }
+        };
+        search(tree);
+        looked.setAttribute("d", seen.map(rect).join("")); walk.setAttribute("d", line([p, near]));
+        ring.setAttribute("cx", near[0]); ring.setAttribute("cy", near[1]); you.setAttribute("cx", x); you.setAttribute("cy", y);
+        buses.forEach((e, i) => {
+          const q = routes[i]; if (!q) { e.setAttribute("opacity", 0); return; }
+          const span = 2 * q.end + 80, u = (i * 211 + 260 + time * (30 + i % 3 * 7)) % span - q.end - 40, w = i % 2 ? -u : u, a = q.f(w), b = q.f(w + (i % 2 ? -4 : 4));
+          const turn = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+          e.setAttribute("opacity", 1); e.setAttribute("transform", `translate(${a[0].toFixed(1)} ${a[1].toFixed(1)}) rotate(${turn.toFixed(1)})${Math.abs(turn) > 90 ? " scale(1 -1)" : ""}`);
+        });
+        const left = x > half - 330; text.textContent = `checked ${checked} of ${points.length} stops`;
+        text.setAttribute("text-anchor", half < 420 ? "middle" : left ? "end" : "start"); text.setAttribute("x", half < 420 ? clamp(x, 125 - half, half - 125) : x + (left ? -26 : 26)); text.setAttribute("y", half < 420 ? (y < -150 ? y + 48 : y - 30) : clamp(y + 8, -200, 215));
+        return !still.matches;
+      } };
+    },
+
+    /* A doner is a solid of revolution, so the meat left is the integral of pi r^2. The cursor is the knife. */
+    kebab(add) {
+      const N = 60, TOP = -168, LOW = 140, FULL = 40, body = add("path", { class: "tint strong" }), spit = add("path", { "stroke-width": 5 }), layers = add("path", { "stroke-width": 1.6, opacity: 0.55 }), grain = add("path", { "stroke-width": 5, opacity: 0.8 }), rim = add("path", { "stroke-width": 4 });
+      const heap = add("path", { "stroke-width": 5 }), knife = add("path", { class: "ball", d: "M-4 -74Q9 -40 5 26H-4ZM-6 26H7L8 74Q1 80 -6 74Z" }), left = add("text", { "text-anchor": "middle" });
+      add("path", { class: "ball", d: "M-46 -168C-46 -204 -18 -208 0 -212C18 -208 46 -204 46 -168Z" }); add("path", { d: "M-24 -170C-24 -192 -10 -202 0 -210C10 -202 24 -192 24 -170M0 -170V-210", style: "stroke:#111;stroke-width:2" });
+      const r = random(5), flecks = range(0, 69, 69).map(() => ({ a: r() * 2 * Math.PI, y: TOP + 12 + r() * (LOW - TOP - 34), w: 0.1 + r() * 0.16 })), Y = i => TOP + (LOW - TOP) * i / (N - 1);
+      let wide, whole, now, turn = 0, bits = [], fresh = 0, owed = 0;
+      const shape = i => { const t = i / (N - 1); return (wide ? 1.12 : 1) * (152 - 74 * t - 14 * t * t + 2.4 * Math.sin(t * 61) + 1.6 * Math.sin(t * 97)) * Math.sqrt(Math.min(1, 0.5 + t * 7, 0.5 + (1 - t) * 7)); };
+      const volume = v => v.reduce((a, q) => a + q * q, 0);
+      return { home: () => [186, -50], draw(s, x, y, dt, active) {
+        const w = s.half > 420; if (w !== wide) { wide = w; whole = range(0, N - 1, N - 1).map(shape); now = [...whole]; bits = []; }
+        let cutting = false;
+        if (fresh > 0) { fresh -= dt; now = now.map((v, i) => v + (whole[i] - v) * (1 - Math.exp(-4 * dt))); if (fresh <= 0) { now = [...whole]; bits = []; } }
+        else if (active) {
+          const before = volume(now), away = Math.max(9, Math.abs(x));
+          now = now.map((v, i) => { const near = Math.exp(-(((Y(i) - y) / 30) ** 2)); return v > away && near > 0.05 ? Math.max(away, v - 190 * near * dt) : v; });
+          const lost = before - volume(now); cutting = lost > 0;
+          owed += lost; const each = volume(whole) / 260;
+          while (owed > each) { owed -= each; bits.push({ x: Math.sign(x || 1) * (away + 6), y: y + (r() - 0.5) * 40, to: Math.sign(x || 1) * (26 + r() * 150), end: 154 - r() * 16, tilt: (r() - 0.5) * 1.6, t: 0 }); if (bits.length > 200) bits.shift(); }
+        }
+        if (!still.matches) turn += dt * 0.55;
+        let falling = false;
+        heap.setAttribute("d", bits.map(b => { b.t = Math.min(1, b.t + dt * 1.9); if (b.t < 1) falling = true; const px = b.x + (b.to - b.x) * b.t, py = b.y + (b.end - b.y) * b.t * b.t, a = b.tilt + (1 - b.t) * 5; return line([[px - 9 * Math.cos(a), py - 9 * Math.sin(a)], [px + 9 * Math.cos(a), py + 9 * Math.sin(a)]]); }).join("") || "M0 0");
+        heap.setAttribute("opacity", bits.length ? 1 : 0);
+        const side = k => now.map((v, i) => [k * v, Y(i)]), outline = line([...side(1), ...side(-1).reverse()]) + "Z";
+        body.setAttribute("d", outline); rim.setAttribute("d", outline);
+        spit.setAttribute("d", `M0 -212V-226M0 ${LOW}V164M-196 164H196`);
+        const radius = v => { const i = clamp((v - TOP) / (LOW - TOP) * (N - 1), 0, N - 1.001), k = Math.floor(i); return now[k] + (now[k + 1] - now[k]) * (i - k); };
+        layers.setAttribute("d", range(1, 13, 12).map(k => { const v = TOP + k * (LOW - TOP) / 14, q = radius(v); return line(range(-1, 1, 24).map(u => [q * u, v + q * 0.13 * Math.sqrt(1 - u * u) + 2.2 * Math.sin(u * 9 + k * 2)])); }).join(""));
+        grain.setAttribute("d", flecks.map(f => { const a = f.a + turn, b = a + f.w; if (Math.sin(a) < 0.12 || Math.sin(b) < 0.12) return ""; const q = radius(f.y), at = t => [q * Math.cos(t), f.y + q * 0.13 * Math.sin(t)]; return line([at(a), at((a + b) / 2), at(b)]); }).join(""));
+        const many = Math.round(FULL * volume(now) / volume(whole));
+        if (many < 3 && fresh <= 0) fresh = 1.6;
+        left.textContent = fresh > 0 ? "putting a new one on" : `${many} kebabs left`; left.setAttribute("x", 0); left.setAttribute("y", 204);
+        knife.setAttribute("transform", `translate(${x} ${y})${x < 0 ? " scale(-1 1)" : ""} rotate(-8)`);
+        return !still.matches || cutting || falling || fresh > 0;
+      } };
+    },
+
+    /* The conversion problem: standing d metres back and x metres to the side, the posts look widest when d^2 = x^2 - 2.8^2. */
+    rugby(add) {
+      const M = 6.1, WIDE = 35, POST = 2.8, wedge = add("path", { class: "tint strong" }), pitch = add("path", { "stroke-width": 2 }), dash = add("path", { "stroke-width": 1.6, "stroke-dasharray": "7 9", opacity: 0.6 });
+      const good = add("path", { "stroke-width": 3.4, "stroke-dasharray": "2 9" }), track = add("path", { "stroke-width": 2, opacity: 0.6 }), posts = add("path", { "stroke-width": 11 }), spot = add("circle", { r: 9, "stroke-width": 3 });
+      const ball = add("ellipse", { rx: 13, ry: 8.5, class: "ball" }), tee = add("circle", { r: 5, fill: "#fff", stroke: "none" });
+      const over = { style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:22px" }, text = add("text", over), call = add("text", { ...over, "text-anchor": "middle" });
+      const r = random(12); let kick = null, rest = 0.3, shout = 0;
+      return { home: s => s.half > 420 ? [-190, 118] : [-20, 118], draw(s, x, y, dt) {
+        const both = s.half > 420, end = both ? 50 * M : s.half - 40, far = both ? end : s.half - 8, dir = both && x > 0 ? 1 : -1, goal = dir * end;
+        const back = clamp((end - dir * x) / M, 2, both ? 50 : (end + far) / M), off = clamp(y / M, -WIDE, WIDE), p = [goal - dir * back * M, off * M], h = WIDE * M;
+        const angle = Math.abs(Math.atan2(off + POST, back) - Math.atan2(off - POST, back)) * 180 / Math.PI, best = Math.abs(off) > POST + 0.4 ? Math.sqrt(off * off - POST * POST) : 0;
+        const upright = v => both ? line([[v, -h], [v, h]]) + line([[-v, -h], [-v, h]]) : line([[v, -h], [v, h]]), ends = both ? [-1, 1] : [-1];
+        pitch.setAttribute("d", `M${-end} ${-h}H${far}V${h}H${-end}Z` + upright(-end + 22 * M) + (both ? `M0 ${-h}V${h}` : ""));
+        dash.setAttribute("d", upright(-end + 5 * M) + upright(-end + 40 * M));
+        posts.setAttribute("d", ends.map(e => dots([[e * end, -POST * M], [e * end, POST * M]])).join(""));
+        good.setAttribute("d", [-1, 1].map(k => line(range(POST, WIDE, 60).map(v => [goal - dir * Math.sqrt(v * v - POST * POST) * M, k * v * M]))).join(""));
+        wedge.setAttribute("d", line([p, [goal, -POST * M], [goal, POST * M]]) + "Z"); track.setAttribute("d", line([[goal, p[1]], [goal - dir * (both ? 50 : (end + far) / M) * M, p[1]]]));
+        spot.setAttribute("cx", goal - dir * best * M); spot.setAttribute("cy", p[1]); spot.setAttribute("opacity", best > 0 ? 1 : 0);
+        tee.setAttribute("cx", p[0]); tee.setAttribute("cy", p[1]);
+        const close = best > 0 && Math.abs(best - back) < 1.6;
+        text.textContent = `${angle.toFixed(0)}° to aim at${close ? ", best spot" : ""}`;
+        const low = p[1] > 170; text.setAttribute("text-anchor", "middle"); text.setAttribute("x", clamp(p[0], -s.half + 130, s.half - 130)); text.setAttribute("y", p[1] + (low ? -24 : 38));
+        if (still.matches) { ball.setAttribute("cx", p[0]); ball.setAttribute("cy", p[1]); call.textContent = ""; return false; }
+        shout -= dt; if (shout <= 0) call.textContent = "";
+        if (!kick && (rest -= dt) <= 0) { const aim = Math.atan2(-p[1], goal - p[0]) + clamp(normal(r), -2, 2) * 0.1, d = (goal - p[0]) / Math.cos(aim); kick = { from: p, aim, d, t: 0, inside: Math.abs(p[1] + d * Math.sin(aim)) < POST * M }; }
+        let c = p, big = 1, spin = 0;
+        if (kick) {
+          kick.t += dt * 1.15; const u = kick.t; c = [kick.from[0] + kick.d * u * Math.cos(kick.aim), kick.from[1] + kick.d * u * Math.sin(kick.aim)]; big = 1 + 1.6 * Math.max(0, u * (1.25 - u)); spin = u * 900;
+          if (u >= 1.12) { call.textContent = kick.inside ? "it’s good" : "wide"; call.setAttribute("x", clamp(goal, -s.half + 60, s.half - 60)); call.setAttribute("y", -34); shout = 0.8; kick = null; rest = 0.6; c = p; big = 1; spin = 0; }
+        }
+        ball.setAttribute("transform", `translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${spin.toFixed(0)}) scale(${big.toFixed(2)})`);
+        return true;
       } };
     },
 
