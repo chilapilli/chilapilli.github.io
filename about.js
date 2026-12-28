@@ -138,6 +138,7 @@
     },
 
     /* Pursuit curves: both dogs always run straight at the treat, wherever it is right now.
+       Whoever is beside it for long enough eats it, and the other one sulks until the next treat.
        Their coats are a few thousand short strokes, combed outwards from the middle of each patch. */
     dogs(add) {
       const INK = "#17110f", trails = add("g"), treat = add("path", { class: "ball", d: "M-13 -5A8 8 0 1 0 -23 -1A8 8 0 1 0 -13 7L13 7A8 8 0 1 0 23 3A8 8 0 1 0 13 -5Z" }), coat = [], r = random(5);
@@ -207,14 +208,20 @@
         return { look, lick: muzzle(skull, "#5b3730", "#9c7268", "#3a201b") };
       });
 
-      const pack = [choc, cream]; let turn = 2.2, half = 0, k = 1, crowded = false, time = 0;
+      const pack = [choc, cream]; let turn = 2.2, half = 0, k = 1, crowded = false, time = 0, meal = null, patience = 0, spot = null, pop = 1;
+      const KNOB = "M-13 -5A8 8 0 1 0 -23 -1A8 8 0 1 0 -13 7", BITES = [treat.getAttribute("d"), KNOB + "L9 7L12 4L7 2L11 -2L8 -5Z", KNOB + "L-1 7L2 4L-3 1L1 -2L-2 -5Z", KNOB + "L-10 5L-7 2L-11 0L-9 -5Z"], CHEW = 2.8, GLOW = 1.9;
+      const bits = range(0, 21, 21).map(n => { const e = add("path", n < 12 ? { d: "M-3 -2L2 -3L4 1L0 4L-4 2Z", fill: "#fff", stroke: "none", opacity: 0 } : { d: HEART, fill: n % 2 ? "#f0647c" : "#ff9ab0", stroke: "none", opacity: 0 }); return { e, love: n >= 12, age: 9, x: 0, y: 0, vx: 0, vy: 0 }; });
+      const throwBit = (love, x, y) => { const b = bits.filter(b => b.love === love).reduce((a, c) => a.age > c.age ? a : c); Object.assign(b, { age: 0, x, y, vx: (r() - 0.5) * (love ? 170 : 220) * k, vy: -(love ? 90 + 90 * r() : 40 + 110 * r()) * k }); };
       const run = (g, dt) => {
         const aim = [clamp(g[0], -half + 60 * k, half - 60 * k), clamp(g[1], -230 + 112 * k, 224 - 146 * k)];
+        let nearest = null, least = Infinity;
         for (const d of pack) {
+          if (meal && meal.d === d) { d.going = false; d.hop = 0; d.joy = 1; continue; }
           const dx = aim[0] - d.at[0], dy = aim[1] - d.at[1], far = Math.hypot(dx, dy) || 1, stop = 112 * k, go = crowded && far < stop * 1.8 ? 0 : Math.min(Math.max(0, far - stop), d.speed * dt * clamp((far - stop) / 40, 0, 1));
-          d.at[0] += dx / far * go; d.at[1] += dy / far * go; d.going = go / Math.max(dt, 0.001) > 25; d.hop = d.going ? d.hop + go / 20 : 0; d.joy = clamp(d.joy + (far < stop * 1.9 ? dt : -2 * dt), 0, 1);
+          d.at[0] += dx / far * go; d.at[1] += dy / far * go; d.going = go / Math.max(dt, 0.001) > 25; d.hop = d.going ? d.hop + go / 20 : 0; d.joy = clamp(d.joy + (far < stop * 1.9 && !meal ? dt : -2 * dt), 0, 1); if (far < stop * 1.5 && far < least) { least = far; nearest = d; }
           if (go > 0.05) d.track.push([...d.at]); if (d.track.length > 200) d.track.shift();
         }
+        patience = nearest && !meal && pop === 1 ? patience + dt : 0; if (patience > 0.9 && spot) { meal = { d: nearest, t: 0, from: [...spot], bite: 0 }; patience = 0; }
         const dx = cream.at[0] - choc.at[0], dy = cream.at[1] - choc.at[1], gap = Math.hypot(dx, dy * 0.7), need = 165 * k;      // personal space
         crowded = gap < need * 1.08;
         if (gap < need) { const push = Math.min((need - gap) * 0.5, 170 * dt), way = dx < 0 ? -1 : 1; cream.at[0] = clamp(cream.at[0] + way * push, -half + 60 * k, half - 60 * k); choc.at[0] = clamp(choc.at[0] - way * push, -half + 60 * k, half - 60 * k); }
@@ -225,21 +232,29 @@
           half = s.half; k = half > 420 ? 1.05 : 0.66; turn = 2.2; pack.forEach((d, i) => { d.at = [i ? 60 : -140, 0]; d.track = []; }); groom();
           for (let i = 0; i < 480; i++) { turn += 0.013; run(idle(), 1 / 60); }
         }
-        time += dt; if (!active && !still.matches) turn += dt * 0.78;
-        const g = active ? [s.gx, s.gy] : idle();
+        time += dt; if (active) spot = [s.gx, s.gy]; else if (!s.touch) spot = null;      // on a phone the treat stays where it was dropped
+        if (!spot && !meal && !still.matches) turn += dt * 0.78;
+        let g = spot || idle(); const hold = [...g];
+        if (meal) {
+          const d = meal.d, mouth = [d.at[0], d.at[1] + 37 * k], glow = meal.t > CHEW; meal.t += dt; const u = clamp(meal.t / 0.22, 0, 1), bite = clamp(Math.floor((meal.t - 0.3) / 0.62), 0, 4); g = mouth;
+          if (bite > meal.bite) { meal.bite = bite; for (let n = 0; n < 5; n++) throwBit(false, mouth[0] + 16 * k, mouth[1]); if (bite === 4) for (let n = 0; n < 9; n++) throwBit(true, d.at[0] + (r() - 0.5) * 70 * k, d.at[1] - 60 * k); }
+          treat.setAttribute("d", BITES[Math.min(3, bite)]); treat.setAttribute("opacity", bite < 4 ? 1 : 0); treat.setAttribute("transform", `translate(${meal.from[0] + (mouth[0] - meal.from[0]) * u} ${meal.from[1] + (mouth[1] - meal.from[1]) * u + (glow ? 0 : 3 * Math.sin(time * 20))}) rotate(${-24 * (1 - u) + 5 * Math.sin(time * 20)}) scale(${1 + (k * 1.15 - 1) * u})`);
+          if (meal.t > CHEW + GLOW) { meal = null; pop = 0; if (!active) spot = null; g = spot || idle(); }
+        }
+        if (!meal) { pop = Math.min(1, pop + dt / 0.35); const big = pop < 1 ? 1.25 * Math.sin(pop * 2.2) : 1; treat.setAttribute("d", BITES[0]); treat.setAttribute("opacity", 1); treat.setAttribute("transform", `translate(${hold[0]} ${hold[1]}) rotate(-24) scale(${big})`); }
         if (dt && !still.matches) run(g, dt);
-        treat.setAttribute("transform", `translate(${g[0]} ${g[1]}) rotate(-24)`);
+        for (const b of bits) { b.age += dt; const live = b.age < (b.love ? 1.5 : 0.7); b.e.setAttribute("opacity", live ? Math.min(1, 3 * (1 - b.age / (b.love ? 1.5 : 0.7))) : 0); if (!live) continue; b.vy += (b.love ? -20 : 620) * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.e.setAttribute("transform", `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${(b.love ? 10 * Math.sin(b.age * 6) : 300 * b.age).toFixed(0)}) scale(${k * (b.love ? 0.75 : 1)})`); }
         pack.forEach((d, i) => {
-          const dx = g[0] - d.at[0], dy = g[1] - d.at[1], far = Math.hypot(dx, dy) || 1, m = Math.min(1, far / 60), step = Math.sin(d.hop), up = Math.abs(step), glad = d.joy > 0.55;
+          const dx = g[0] - d.at[0], dy = g[1] - d.at[1], far = Math.hypot(dx, dy) || 1, m = Math.min(1, far / 60), step = Math.sin(d.hop), eats = meal && meal.d === d, full = eats && meal.t > CHEW, up = full ? 2.6 * Math.abs(Math.sin((meal.t - CHEW) * 7)) : Math.abs(step), glad = d.joy > 0.55;
           d.wink -= dt; if (d.wink < -0.14) d.wink = 1.6 + 3 * r();
           d.trail.setAttribute("d", d.track.length > 1 ? line(d.track) : "");
-          d.body.setAttribute("transform", `translate(${d.at[0]} ${d.at[1] - up * 11 * k}) scale(${k * (1 - 0.03 * up)} ${k * (1 + 0.04 * up)})`); d.shade.setAttribute("transform", `translate(0 ${up * 11})`);
+          d.body.setAttribute("transform", `translate(${d.at[0]} ${d.at[1] - up * 11 * k}) scale(${k * (1 - 0.03 * Math.min(1, up))} ${k * (1 + 0.04 * Math.min(1, up))})`); d.shade.setAttribute("transform", `translate(0 ${up * 11})`);
           d.legs.forEach((l, n) => l.setAttribute("transform", `translate(0 ${d.going ? -9 * Math.max(0, n ? step : -step) : 0})`));
           d.tail.setAttribute("transform", `rotate(${still.matches ? 0 : (glad ? 17 : 8) * Math.sin(time * (glad ? 19 : 9) + i)} 44 116)`);
           d.head.setAttribute("transform", `rotate(${clamp(dx / 30, -9, 9) + (glad ? 7 * Math.sin(time * 1.9 + i * 2) : 0)} 0 34)`);
           d.ears.forEach((e, n) => e.setAttribute("transform", `rotate(${(n ? 1 : -1) * (d.going ? 9 * up : glad ? 3 * Math.sin(time * 5 + n) : 0)} ${n ? 40 : -40} -22)`));
-          d.look.forEach(f => f(dx / far * m, dy / far * m, d.wink < 0 ? 0.08 : 1)); d.lick(8 + 3 * Math.sin(time * 13 + i), clamp((d.joy - 0.35) * 2.5, 0, 1));
-          const u = (time * 0.55 + i * 0.5) % 1; d.heart.setAttribute("opacity", glad && !still.matches ? Math.min(1, 3 * (1 - u), 6 * u) : 0); d.heart.setAttribute("transform", `translate(${(i ? 34 : -34) + 7 * Math.sin(u * 7)} ${-84 - 46 * u}) scale(${0.5 + 0.4 * u})`);
+          d.look.forEach(f => f(dx / far * m, dy / far * m, eats && !full ? 0.45 : d.wink < 0 ? 0.08 : 1)); d.lick(8 + 3 * Math.sin(time * 13 + i), eats && !full ? 0.5 + 0.5 * Math.sin(time * 20) : clamp((d.joy - 0.35) * 2.5, 0, 1));
+          const u = (time * 0.55 + i * 0.5) % 1; d.heart.setAttribute("opacity", glad && !eats && !still.matches ? Math.min(1, 3 * (1 - u), 6 * u) : 0); d.heart.setAttribute("transform", `translate(${(i ? 34 : -34) + 7 * Math.sin(u * 7)} ${-84 - 46 * u}) scale(${0.5 + 0.4 * u})`);
         });
         const front = cream.at[1] >= choc.at[1] ? cream : choc;
         if (treat.previousSibling !== front.body) treat.before(front === cream ? choc.body : cream.body, front.body);
@@ -1076,24 +1091,24 @@
     }).observe(svg);
   }
 
-  /* Gale-Shapley with four boys and four girls. The boys ask, the girls keep the best offer so far.
+  /* Gale-Shapley with three boys and three girls. The boys ask, the girls keep the best offer so far.
      Letters are dragged along a list to reorder it, or moved with the left and right arrow keys. */
   for (const root of document.querySelectorAll(".match")) {
-    const NAMES = ["Adam", "Ben", "Carl", "Dan", "Ella", "Fay", "Grace", "Hana"], boy = i => i < 4;
-    const START = [[4, 5, 6, 7], [4, 6, 5, 7], [6, 4, 7, 5], [4, 6, 7, 5], [1, 3, 0, 2], [2, 0, 1, 3], [3, 1, 2, 0], [0, 2, 3, 1]];
+    const NAMES = ["Adam", "Ben", "Carl", "Ella", "Fay", "Grace"], boy = i => i < 3;
+    const START = [[3, 4, 5], [3, 5, 4], [3, 4, 5], [1, 2, 0], [2, 0, 1], [0, 1, 2]];
     const make = (tag, cls, text, into) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; into.append(e); return e; };
     let lists = START.map(l => [...l]), partner = {}, turned = new Set(), asking = null, flow = null, timer = 0;
 
     const board = make("div", "board", "", root), ties = document.createElementNS(NS, "svg"), rows = [];
     ties.setAttribute("aria-hidden", "true");
-    const sides = [0, 4].map(from => {
+    const sides = [0, 3].map(from => {
       const side = make("div", from ? "side girls" : "side boys", "", board);
       make("span", "head", "favourite first", side);
-      for (let i = from; i < from + 4; i++) {
+      for (let i = from; i < from + 3; i++) {
         const row = make("div", "person", "", side), who = make("span", "who", "", row);
         make("span", "", NAMES[i], who); const token = make("i", "", NAMES[i][0], who); token.setAttribute("aria-hidden", "true");
         const list = make("div", "list", "", row); list.setAttribute("role", "group"); list.setAttribute("aria-label", `${NAMES[i]}'s list, favourite first`);
-        const chips = [0, 1, 2, 3].map(k => {
+        const chips = [0, 1, 2].map(k => {
           const c = make("button", "", "", list); c.type = "button";
           let from = 0, step = 0, to = k, held = false;
           const slide = dx => chips.forEach((o, n) => {
@@ -1102,7 +1117,7 @@
           });
           const place = (at, end) => {
             const l = lists[i]; l.splice(end, 0, ...l.splice(at, 1));
-            reset(`${NAMES[l[end]]} is now ${NAMES[i]}’s ${["1st", "2nd", "3rd", "4th"][end]} choice.`);
+            reset(`${NAMES[l[end]]} is now ${NAMES[i]}’s ${["1st", "2nd", "3rd"][end]} choice.`);
           };
           const drop = keep => {
             if (!held) return;
@@ -1117,14 +1132,14 @@
           });
           c.addEventListener("pointermove", e => {
             if (!held) return;
-            const dx = clamp(e.clientX - from, -k * step, (3 - k) * step);
+            const dx = clamp(e.clientX - from, -k * step, (2 - k) * step);
             to = k + Math.round(dx / step); slide(dx);
           });
           c.addEventListener("pointerup", () => drop(true)); c.addEventListener("pointercancel", () => drop(false));
           c.addEventListener("keydown", e => {
             const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
             e.stopPropagation(); e.preventDefault(); root.classList.remove("hint");
-            if (k + d >= 0 && k + d < 4) { place(k, k + d); chips[k + d].focus(); }
+            if (k + d >= 0 && k + d < 3) { place(k, k + d); chips[k + d].focus(); }
           });
           return c;
         });
@@ -1141,10 +1156,10 @@
     const scene = document.createElementNS(NS, "svg"); scene.setAttribute("class", "scene"); scene.setAttribute("aria-hidden", "true"); theatre.append(scene);
     const el = (tag, attrs, into) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); into.append(e); return e; };
     const floor = el("path", { "stroke-width": 2.6 }, scene), cast = el("g", {}, scene), air = el("g", {}, scene), talk = el("g", {}, scene), INK = "#111";
-    const LOOKS = [["#f2c9a5", "#3b2a20", "#5ab1ff"], ["#d9a077", "#4b4452", "#ffb13d"], ["#f6d5b8", "#c9762f", "#6fd08c"], ["#8d5a3b", "#3d302c", "#c792ff"], ["#f3cda9", "#5a3822", "#ff7a8a"], ["#e6b58c", "#54443f", "#ffd84d"], ["#f8dcc4", "#e3b45c", "#6fd3c8"], ["#a56f49", "#4d3226", "#ff9ed0"]];
+    const LOOKS = [["#f2c9a5", "#3b2a20", "#5ab1ff"], ["#8d5a3b", "#3d302c", "#c792ff"], ["#f6d5b8", "#c9762f", "#6fd08c"], ["#f3cda9", "#5a3822", "#ff7a8a"], ["#e6b58c", "#54443f", "#ffd84d"], ["#a56f49", "#4d3226", "#ff9ed0"]];
     const HAIR = [  // drawn on a head of radius 15 at the origin; long hair goes behind
-      ["", "M-15 -2C-17 -20 17 -22 15 -2C10 -8 4 -10 -4 -9C-9 -8 -12 -6 -15 -2Z"], ["", "M-15 0C-20 -8 -14 -14 -12 -17C-8 -21 -4 -18 0 -21C5 -19 9 -20 12 -16C17 -13 18 -6 15 0C12 -7 -11 -8 -15 0Z"], ["", "M-15 -1L-17 -14L-9 -13L-6 -22L1 -15L9 -21L10 -13L17 -13L15 -1C8 -9 -8 -9 -15 -1Z"], ["", "M-14 -5C-14 -19 14 -19 14 -5C8 -10 -8 -10 -14 -5Z"],
-      ["M-17 0C-20 -22 20 -22 17 0L19 20C12 24 -12 24 -19 20Z", "M-15 0C-16 -20 16 -20 15 0C10 -4 2 -8 0 -12C-3 -7 -10 -3 -15 0Z"], ["M-14 -12A8 8 0 1 0 -22 -4ZM14 -12A8 8 0 1 1 22 -4Z", "M-15 -1C-16 -20 16 -20 15 -1C9 -10 -9 -10 -15 -1Z"], ["M12 -10C28 -14 28 8 21 20C18 10 15 2 12 -10Z", "M-15 0C-17 -20 17 -20 15 0C12 -8 6 -11 -2 -11C-8 -10 -12 -6 -15 0Z"], ["M-17 2C-22 -20 22 -20 17 2C18 12 12 14 10 10H-10C-12 14 -18 12 -17 2Z", "M-15 1C-16 -20 16 -20 15 1V-5H-15Z"]];
+      ["", "M-15 -2C-17 -20 17 -22 15 -2C10 -8 4 -10 -4 -9C-9 -8 -12 -6 -15 -2Z"], ["", "M-14 -5C-14 -19 14 -19 14 -5C8 -10 -8 -10 -14 -5Z"], ["", "M-15 -1L-17 -14L-9 -13L-6 -22L1 -15L9 -21L10 -13L17 -13L15 -1C8 -9 -8 -9 -15 -1Z"],
+      ["M-17 0C-20 -22 20 -22 17 0L19 20C12 24 -12 24 -19 20Z", "M-15 0C-16 -20 16 -20 15 0C10 -4 2 -8 0 -12C-3 -7 -10 -3 -15 0Z"], ["M-14 -12A8 8 0 1 0 -22 -4ZM14 -12A8 8 0 1 1 22 -4Z", "M-15 -1C-16 -20 16 -20 15 -1C9 -10 -9 -10 -15 -1Z"], ["M-17 2C-22 -20 22 -20 17 2C18 12 12 14 10 10H-10C-12 14 -18 12 -17 2Z", "M-15 1C-16 -20 16 -20 15 1V-5H-15Z"]];
     const people = LOOKS.map(([skin, hair, wear], i) => {
       const g = el("g", {}, cast), shade = el("ellipse", { rx: 17, ry: 4, fill: "#000", "fill-opacity": 0.5, stroke: "none" }, g), all = el("g", {}, g), legs = el("path", { stroke: boy(i) ? "#7f8fb3" : skin, "stroke-width": 8 }, all), shoes = el("path", { stroke: "#fff", "stroke-width": 8 }, all);
       const top = el("g", {}, all), farArm = el("path", { stroke: skin, "stroke-width": 6 }, top), back = HAIR[i][0] ? el("path", { d: HAIR[i][0], fill: hair, stroke: INK, "stroke-width": 1.5, transform: "translate(0 -58)" }, top) : 0;
@@ -1161,7 +1176,7 @@
     const puff = (d, x, y, vx, vy, more = {}) => { const { life = 1.2, g = 0, spin = 0, scale = 1, ...a } = more; bits.push({ e: el("path", { d, stroke: INK, "stroke-width": 1.2, ...a }, air), x, y, vx, vy, g, spin, scale, life, t: 0 }); };
     const hearts = (x, y, n) => { for (let i = 0; i < n; i++) puff(HEART, x + (Math.random() - 0.5) * 30, y, (Math.random() - 0.5) * 60, -30 - 50 * Math.random(), { fill: ["#ff5c77", "#ff9ab0", "#ffd0da"][i % 3], life: 1.4 + 0.6 * Math.random(), scale: 0.4 + 0.5 * Math.random() }); };
     const speak = (p, text) => { bubble?.remove(); bubble = null; if (!text) return; bubble = el("g", {}, talk); const w = text.length * 8.6 + 22, x = clamp(p.x, w / 2 + 4 - wide_, wide_ - w / 2 - 4), y = Math.max(-131, p.y - 98 * size); el("path", { d: `M${x - w / 2} ${y - 13}H${x + w / 2}V${y + 13}H${p.x + 7}L${p.x} ${y + 23}L${p.x - 7} ${y + 13}H${x - w / 2}Z`, fill: "#fff", stroke: INK, "stroke-width": 2 }, bubble); el("text", { x, y: y + 6, "text-anchor": "middle", class: "speech" }, bubble).textContent = text; };
-    const post = j => [(-1 + (2 * (j - 4) + 1) / 4) * wide_ + 15 * size, -4], queue = m => [-wide_ + (28 + m * 44) * size, 122], beside = j => { const [x, y] = post(j); return [x - 33 * size, y]; }, before = j => { const [x, y] = post(j); return [Math.min(x + 42 * size, wide_ - 16), y + 14 * size]; };
+    const post = j => [(-1 + (2 * (j - 3) + 1) / 3) * wide_ + 15 * size, -4], queue = m => [-wide_ + (28 + m * 44) * size, 122], beside = j => { const [x, y] = post(j); return [x - 39 * size, y]; }, before = j => { const [x, y] = post(j); return [Math.min(x + 42 * size, wide_ - 16), y + 14 * size]; };
     const settle = snap => { for (const p of people) { if (p.act) continue; p.to = boy(p.i) ? partner[p.i] !== undefined ? beside(partner[p.i]) : queue(p.i) : post(p.i); if (snap || still.matches) [p.x, p.y] = p.to; } };
     const calm = p => { p.act = null; p.kneel = false; p.mood = "ok"; p.cloud = null; };
     const act = (p, name) => { p.act = name; p.t = 0; p.from = [p.x, p.y]; p.kneel = false; };
@@ -1215,7 +1230,7 @@
         if (p.cloud) { p.cloud -= dt; if (p.cloud <= 0) p.cloud = null; else { if (Math.random() < dt * 5) puff("M-16 4C-24 4 -23 -7 -14 -7C-12 -17 4 -17 6 -8C16 -11 22 4 12 4Z", p.x, p.y - 92 * size, 0, 0, { fill: "#9aa3b0", life: 0.35 }); if (Math.random() < dt * 34) puff("M0 0V7", p.x + (Math.random() - 0.5) * 26, p.y - 84 * size, 0, 170, { stroke: "#6db8ff", "stroke-width": 2.4, life: 0.42 }); } }
         paint(p);
       }
-      if (party && Math.random() < dt * 5) { const j = 4 + Math.floor(Math.random() * 4), [x, y] = post(j); hearts(x - 16 * size, y - 70 * size, 1); }
+      if (party && Math.random() < dt * 5) { const j = 3 + Math.floor(Math.random() * 3), [x, y] = post(j); hearts(x - 16 * size, y - 70 * size, 1); }
       const order = [...people].sort((a, b) => a.y - b.y || a.i - b.i); if (order.some((p, n) => cast.children[n] !== p.g)) cast.append(...order.map(p => p.g));
       for (let n = bits.length - 1; n >= 0; n--) { const b = bits[n]; b.t += dt; if (b.t > b.life) { b.e.remove(); bits.splice(n, 1); continue; } b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.e.setAttribute("transform", `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${(b.spin * b.t).toFixed(0)}) scale(${b.scale * size})`); b.e.setAttribute("opacity", Math.min(1, 3 * (1 - b.t / b.life))); }
       frame = requestAnimationFrame(tick);
@@ -1243,12 +1258,12 @@
       const at = i => { const q = rows[i].token.getBoundingClientRect(); return [(boy(i) ? q.right : q.left) - r.left, q.top + q.height / 2 - r.top]; };
       ties.replaceChildren();
       const tie = (i, j, cls) => { const e = document.createElementNS(NS, "path"); e.setAttribute("d", line([at(i), at(j)])); e.setAttribute("class", cls); ties.append(e); };
-      for (let i = 0; i < 4; i++) if (partner[i] !== undefined) tie(i, partner[i], "tie");
+      for (let i = 0; i < 3; i++) if (partner[i] !== undefined) tie(i, partner[i], "tie");
       if (asking) tie(...asking, "asking");
     };
 
     function* propose() {
-      const next = [0, 0, 0, 0], free = [0, 1, 2, 3];
+      const next = [0, 0, 0], free = [0, 1, 2];
       while (free.length) {
         const m = free.shift(), w = lists[m][next[m]++], old = partner[w];
         asking = [m, w]; yield { type: "ask", m, w, text: `${NAMES[m]} asks ${NAMES[w]}.` };
@@ -1274,7 +1289,7 @@
       if (!board.hidden) shuffle(); else { if (flow) { clearTimeout(timer); while (flow) step(true); } curtain(false); run.textContent = "Match them"; say.textContent = "Drag the letters to change the order."; show(); }
     });
     const shuffle = () => {
-      lists.forEach(l => { for (let k = 3; k; k--) { const n = Math.floor(Math.random() * (k + 1)); [l[k], l[n]] = [l[n], l[k]]; } });
+      lists.forEach(l => { for (let k = 2; k; k--) { const n = Math.floor(Math.random() * (k + 1)); [l[k], l[n]] = [l[n], l[k]]; } });
       reset("New lists. The boys do the asking.");
     };
     root.append(bar); root.classList.add("hint"); reset("Drag the letters to change the order.");
