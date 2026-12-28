@@ -1,4 +1,4 @@
-/* Nine drawings that follow the cursor.
+/* Ten drawings that follow the cursor.
    Drawing units: the height is always 460, the width varies. */
 (() => {
   const NS = "http://www.w3.org/2000/svg", H = 230;
@@ -170,6 +170,28 @@
         const front = cream.at[1] >= choc.at[1] ? cream : choc;
         if (treat.previousSibling !== front.body) treat.before(...pack.map(d => d.trail), front === cream ? choc.body : cream.body, front.body);
         return !still.matches;
+      } };
+    },
+
+    /* Twelve 9s. The ones near the cursor turn upside down, which makes them 6s, and the average follows. */
+    nines(add) {
+      const all = range(0, 11, 11).map(() => { const e = add("text", { "text-anchor": "middle" }); e.textContent = "9"; return { e, turn: 0 }; });
+      const mean = add("text"), label = add("text"); label.textContent = "average grade";
+      return { home: () => [0, 0], draw(s, x, y, dt, active) {
+        const wide = s.half > 420, cols = wide ? 6 : 4, size = wide ? 232 : 150, left = -s.half + (wide ? 185 : 58), right = wide ? s.half - 440 : s.half - 58;
+        const reach = wide ? 125 : 78; let sum = 0, moving = false;
+        all.forEach((n, i) => {
+          const cx = left + (right - left) * (i % cols) / (cols - 1), cy = wide ? (i < 6 ? -102 : 102) : -158 + 118 * Math.floor(i / cols);
+          const goal = active ? 180 * clamp(1.6 - Math.hypot(s.gx - cx, s.gy - cy) / reach, 0, 1) : 0, d = goal - n.turn;
+          n.turn += d * (still.matches ? 1 : 1 - Math.exp(-9 * dt)); if (Math.abs(d) > 0.3) moving = true; else n.turn = goal;
+          n.e.setAttribute("y", size * 0.355); n.e.setAttribute("style", `font-size:${size}px`);
+          n.e.setAttribute("transform", `translate(${cx} ${cy}) rotate(${n.turn})`);
+          sum += n.turn > 90 ? 6 : 9;
+        });
+        mean.textContent = (sum / 12).toFixed(sum % 12 && sum % 6 ? 2 : 1);
+        mean.setAttribute("style", `font-size:${wide ? 96 : 40}px;letter-spacing:-.04em`); label.setAttribute("style", `font-size:${wide ? 22 : 20}px;font-weight:400`);
+        mean.setAttribute("x", wide ? s.half - 335 : left - 38); mean.setAttribute("y", wide ? 14 : 207); label.setAttribute("x", wide ? s.half - 331 : left + 56); label.setAttribute("y", wide ? 50 : 204);
+        return moving;
       } };
     },
 
