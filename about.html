@@ -47,15 +47,21 @@ main p+p{margin-top:.7em}
 .who{display:flex;align-items:center;justify-content:flex-end;gap:10px;width:104px;font-weight:700;font-size:20px}.girls .who{flex-direction:row-reverse}
 .who i{flex:none;display:grid;place-items:center;width:38px;height:38px;border:2.6px solid #fff;border-radius:50%;font-style:normal;font-size:18px}
 .boys .who i,.person.on .who i{background:#fff;color:var(--ink)}
-.list{display:flex;gap:6px}
-.stage .match button{position:static;font:700 17px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;border-width:2px}
+.list{display:flex;gap:6px;--step:44px}
+.stage .list button{position:relative;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding-bottom:8px}
+.list button::after{content:"";position:absolute;left:50%;bottom:4px;width:15px;height:3px;margin-left:-7.5px;background:radial-gradient(circle,currentColor 1.2px,transparent 1.5px) 0 0/5px 3px;opacity:.85}
+.list.moving button{transition:transform .16s}.stage .list button.held{z-index:1;cursor:grabbing;transition:none;background:#fff;color:var(--ink);opacity:1;box-shadow:0 0 0 3px var(--ink),0 0 0 5px #fff}
+@media(prefers-reduced-motion:no-preference){.hint .boys .person:nth-child(2) button:first-child{z-index:1;animation:drag 2.6s .7s 3}.hint .boys .person:nth-child(2) button:nth-child(2){animation:yield 2.6s .7s 3}}
+@keyframes drag{0%,12%,88%,to{transform:none}18%,82%{background:#fff;color:var(--ink)}42%,62%{transform:translateX(var(--step));background:#fff;color:var(--ink)}}
+@keyframes yield{0%,22%,82%,to{transform:none}40%,64%{transform:translateX(calc(-1*var(--step)))}}
+.stage .match button{position:relative;top:auto;bottom:auto;left:auto;right:auto;font:700 17px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;border-width:2px}
 .stage .list button{width:38px;height:38px}
 .stage .list button.no{opacity:.45;text-decoration:line-through}.stage .list button.ask{border-style:dashed}.stage .list button.got{background:#fff;color:var(--ink)}
 .bar{display:flex;align-items:center;gap:10px;min-height:44px}
 .stage .bar button{flex:none;width:auto;height:42px;padding:0 16px}.stage .bar .run{min-width:132px;background:#fff;color:var(--ink)}.stage .bar .run:hover{background:var(--ink);color:#fff}
 .say{padding-left:8px;font-size:19px}
 footer{display:flex;gap:1.2em}
-@media(max-width:1050px){.stage{--sh:clamp(330px,50vh,540px)}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.boys .head{text-align:right}.girls .head{padding:0}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.stage .list button{width:30px;height:30px;font-size:14px}}
+@media(max-width:1050px){.list{gap:3px;--step:33px}.stage{--sh:clamp(330px,50vh,540px)}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.boys .head{text-align:right}.girls .head{padding:0}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.stage .list button{width:30px;height:30px;font-size:14px}}
 @media(max-width:800px){.stage{--sh:min(52vh,94vw)}.stage button{top:auto;bottom:16px;width:48px;height:48px}.stage p{min-height:206px;padding-bottom:78px}.next{right:auto;left:calc(var(--g) + 56px)}.count{bottom:30px}h1{font-size:17.2vw}main div{grid-column:1/-1}}
 @media(max-width:800px){.match{padding:10px var(--g) 0;gap:4px}.side{grid-template-rows:16px repeat(4,minmax(0,1fr))}.head{font-size:12px}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.girls .head{padding:0}.boys .head{text-align:right}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.list{gap:3px}.stage .match button{font-size:14px}.stage .list button{width:30px;height:30px}.stage .bar button{height:40px;padding:0 9px}.stage .bar .run{min-width:92px}.bar{flex-wrap:wrap;gap:5px 10px}.say{order:-1;width:100%;height:17px;padding:0;font-size:13.5px;line-height:17px;white-space:nowrap}}
 </style>
@@ -70,7 +76,7 @@ footer{display:flex;gap:1.2em}
 <div class="graphic" data-graphic="nines" hidden><p><b>GCSEs</b>These went fine. Run over the 9s to turn them into 6s and see how low you can get my average.</p></div>
 <div class="graphic" data-graphic="darts" hidden><p><b>Darts</b>I did a project building a dartboard that keeps score with cameras. Keep throwing and your misses stack up into a bell curve.</p></div>
 <div class="graphic" data-graphic="football" hidden><p><b>Football</b>I did a hackathon project working out who has the ball in a real match. Here, each player gets the space they’re closest to.</p></div>
-<div class="graphic" hidden><div class="match"></div><p><b>Love</b>I wrote a maths essay about finding love. Decide who likes who, then let the boys ask the girls out. It’s called the Gale-Shapley algorithm.</p></div>
+<div class="graphic" hidden><div class="match"></div><p><b>Love</b>I wrote a maths essay about finding love. Drag the letters to set who likes who, then match them with the Gale-Shapley algorithm.</p></div>
 <div class="graphic" data-graphic="buses" hidden><p><b>Buses</b>I did a project grouping 140,000 bus stops with k-means clustering. Move one of the centres and the stops regroup.</p></div>
 <div class="graphic" data-graphic="light" hidden><p><b>Light</b>I did a project for a CERN competition, planning an experiment on this. Outrun your own light and it piles up into a cone.</p></div>
 <div class="graphic" data-graphic="wells" hidden><p><b>Well logs</b>I did a project with two teammates tracing the curves on a thousand of these scans. The line finds the best path through the mess.</p></div>
@@ -83,6 +89,6 @@ footer{display:flex;gap:1.2em}
 <p>Found a mistake, or just want to say hi? <a href="mailto:chi.tsang.25@ucl.ac.uk">Send me an email</a>. There’s also <a href="matthew-tsang-cv.pdf">my CV</a>.</p>
 </div></main>
 <footer><a href="matthew-tsang-cv.pdf">CV</a><a href="https://github.com/chilapilli" rel="me">GitHub</a><a href="https://www.linkedin.com/in/matthewtsang056" rel="me">LinkedIn</a></footer>
-<script src="about.js?v=f5e06a89"></script>
+<script src="about.js?v=b26c0298"></script>
 </body>
 </html>

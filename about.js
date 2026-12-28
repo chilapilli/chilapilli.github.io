@@ -459,7 +459,7 @@
   }
 
   /* Gale-Shapley with four boys and four girls. The boys ask, the girls keep the best offer so far.
-     Clicking a name in someone's list moves it to the front. */
+     Letters are dragged along a list to reorder it, or moved with the left and right arrow keys. */
   for (const root of document.querySelectorAll(".match")) {
     const NAMES = ["Adam", "Ben", "Carl", "Dan", "Ella", "Fay", "Grace", "Hana"], boy = i => i < 4;
     const START = [[4, 5, 6, 7], [4, 6, 5, 7], [6, 4, 7, 5], [4, 6, 7, 5], [1, 3, 0, 2], [2, 0, 1, 3], [3, 1, 2, 0], [0, 2, 3, 1]];
@@ -477,7 +477,37 @@
         const list = make("div", "list", "", row); list.setAttribute("role", "group"); list.setAttribute("aria-label", `${NAMES[i]}'s list, favourite first`);
         const chips = [0, 1, 2, 3].map(k => {
           const c = make("button", "", "", list); c.type = "button";
-          c.addEventListener("click", () => { const l = lists[i]; l.unshift(...l.splice(k, 1)); reset(`${NAMES[l[0]]} is now ${NAMES[i]}’s favourite.`); chips[0].focus({ preventScroll: true }); });
+          let from = 0, step = 0, to = k, held = false;
+          const slide = dx => chips.forEach((o, n) => {
+            const shift = n === k ? dx : n > k && n <= to ? -step : n < k && n >= to ? step : 0;
+            o.style.transform = shift ? `translateX(${shift}px)` : "";
+          });
+          const place = (at, end) => {
+            const l = lists[i]; l.splice(end, 0, ...l.splice(at, 1));
+            reset(`${NAMES[l[end]]} is now ${NAMES[i]}’s ${["1st", "2nd", "3rd", "4th"][end]} choice.`);
+          };
+          const drop = keep => {
+            if (!held) return;
+            held = false; list.classList.remove("moving"); c.classList.remove("held");
+            const end = to; to = k; slide(0);
+            if (keep && end !== k) place(k, end);
+          };
+          c.addEventListener("pointerdown", e => {
+            if (e.button) return;
+            held = true; from = e.clientX; to = k; step = chips[1].offsetLeft - chips[0].offsetLeft;
+            c.setPointerCapture(e.pointerId); c.classList.add("held"); list.classList.add("moving"); root.classList.remove("hint");
+          });
+          c.addEventListener("pointermove", e => {
+            if (!held) return;
+            const dx = clamp(e.clientX - from, -k * step, (3 - k) * step);
+            to = k + Math.round(dx / step); slide(dx);
+          });
+          c.addEventListener("pointerup", () => drop(true)); c.addEventListener("pointercancel", () => drop(false));
+          c.addEventListener("keydown", e => {
+            const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
+            e.stopPropagation(); e.preventDefault(); root.classList.remove("hint");
+            if (k + d >= 0 && k + d < 4) { place(k, k + d); chips[k + d].focus(); }
+          });
           return c;
         });
         rows[i] = { row, token, chips };
@@ -493,7 +523,7 @@
         row.classList.toggle("on", !!asking && asking.includes(i));
         chips.forEach((c, k) => {
           const j = lists[i][k], no = turned.has(boy(i) ? `${i}${j}` : `${j}${i}`);
-          c.textContent = NAMES[j][0]; c.setAttribute("aria-label", `${NAMES[j]}, choice ${k + 1}. Make first choice.`); c.title = NAMES[j];
+          c.textContent = NAMES[j][0]; c.setAttribute("aria-label", `${NAMES[j]}, choice ${k + 1}. Use the left and right arrow keys to move.`); c.title = NAMES[j];
           c.classList.toggle("got", partner[i] === j); c.classList.toggle("no", no);
           c.classList.toggle("ask", !!asking && asking.includes(i) && asking.includes(j));
         });
@@ -534,7 +564,7 @@
       lists.forEach(l => { for (let k = 3; k; k--) { const n = Math.floor(Math.random() * (k + 1)); [l[k], l[n]] = [l[n], l[k]]; } });
       reset("New lists. The boys do the asking.");
     });
-    reset("Tap a letter to make them the favourite.");
+    root.classList.add("hint"); reset("Drag the letters to change the order.");
     new ResizeObserver(show).observe(root);
   }
 
