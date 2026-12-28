@@ -423,7 +423,7 @@
       });
       const here = add("text", { "text-anchor": "middle", style: OVER }); here.textContent = "your bus is here";
       const svg = here.ownerSVGElement, rows = [...box.querySelectorAll(".times div")].map(e => [...e.children]), head = box.querySelector(".times b"), buttons = [...box.querySelectorAll(".trouble button")];
-      let half = 0, routes, points, tree, buses, halts, me, near, seen, checked, time = 0, due = 0, held = null, zoom = 1, strike = false, trouble = [];
+      let half = 0, routes, points, tree, buses, halts, me, near, seen, checked, time = 0, due = 0, held = null, zoom = 1, strike = false, trouble = [], moved = true, frame = 0;
       const build = (pts, x0, y0, x1, y1) => {
         const box = [x0, y0, x1, y1]; if (pts.length <= 3) return { box, pts };
         const axis = x1 - x0 > y1 - y0 ? 0 : 1, by = [...pts].sort((a, b) => a[axis] - b[axis]), m = by.length >> 1, cut = (by[m - 1][axis] + by[m][axis]) / 2;
@@ -440,19 +440,24 @@
         search(tree); due = 0;
       };
       // `at` runs along a road in the direction of travel; a diversion bulges out to the side
-      const place = (i, at, list) => { const q = routes[i], p = q.f(q.way * at); for (const c of list) if (c.type === "diversion" && c.i === i && Math.abs(at - c.s) < REACH) { const k = i < 3 ? 1 : 0; p[k] += (p[k] > 0 ? -1 : 1) * 80 * Math.cos(Math.PI / 2 * (at - c.s) / REACH) ** 2; } return p; };
+      const place = (i, at, list) => { const q = routes[i], p = q.f(q.way * at); let out = 0; for (const c of list) if (c.type === "diversion" && c.i === i && Math.abs(at - c.s) < REACH) out = Math.max(out, Math.cos(Math.PI / 2 * (at - c.s) / REACH) ** 2); if (out) { const k = i < 3 ? 1 : 0; p[k] += (p[k] > 0 ? -1 : 1) * 80 * out; } return p; };
       const closed = (i, at, list) => list.some(c => c.type === "diversion" && c.i === i && Math.abs(at - c.s) < REACH - 8);
       const step = (fleet, list, busy, dt, now) => {
         for (const b of fleet) {
           b.halt = null; if (b.dwell > 0) { b.dwell -= dt; b.v = 0; continue; }
           let v = SPEED; const long = routes[b.i].long;
+          let crowd = 0, round = false, crash = false, red = false;      // any number of these can overlap, and a bus always gets through in the end
           for (const c of list) if (c.i === b.i) {
             const d = b.at - c.s;
-            if (c.type === "protest" && Math.abs(d) < 80) v *= 0.18;
-            else if (c.type === "diversion" && Math.abs(d) < REACH) { const p = place(b.i, b.at - 1, list), q = place(b.i, b.at + 1, list); v *= 1.1 / Math.hypot(q[0] - p[0], q[1] - p[1]); }
-            else if (c.type === "collision") { if (d > -44 && d < 0 && b.past !== c) { v = 0; b.hold = (b.hold || 0) + dt; if (b.hold > 8) { b.past = c; b.hold = 0; } } else if (Math.abs(d) > 60 && b.past === c) b.past = null; }
-            else if (c.type === "roadworks" && d > -46 && d < -34 && (now + c.late) % 12 < 9) v = 0;
+            if (c.type === "protest") { if (Math.abs(d) < 80) crowd++; }
+            else if (c.type === "diversion") { if (Math.abs(d) < REACH) round = true; }
+            else if (b.past.has(c)) { if (Math.abs(d) > 100) b.past.delete(c); }
+            else if (c.type === "collision") { if (d > -44 && d < 0) crash = true; }
+            else if (d > -46 && d < -34 && (now + c.late) % 12 < 9) red = true;
           }
+          if (crowd) v *= Math.max(0.05, 0.18 * 0.8 ** (crowd - 1));
+          if (round) { const p = place(b.i, b.at - 1, list), q = place(b.i, b.at + 1, list); v *= Math.min(1, 1.1 / Math.hypot(q[0] - p[0], q[1] - p[1])); }
+          if (crash || red) { v = 0; b.hold += dt; if (b.hold > (crash ? 8 : 9)) { b.hold = 0; for (const c of list) if (c.i === b.i && (crash || c.type === "roadworks") && b.at - c.s > -90 && b.at < c.s) b.past.add(c); } } else b.hold = 0;
           for (const o of fleet) if (o !== b && o.i === b.i) v = Math.min(v, Math.max(0, ((o.at - b.at + long) % long - 60 * zoom) * 2));
           const was = b.at; b.at += v * dt; b.v = v;
           for (const h of halts[b.i]) if (was < h && b.at >= h && !closed(b.i, h, list)) { b.at = b.halt = h; b.dwell = busy ? 2.6 : 0.7; }
@@ -460,8 +465,9 @@
         }
       };
       const forecast = (list, busy) => {
-        const i = near[2], goal = routes[i].way * near[3], fleet = buses.filter(b => b.i === i).map(b => ({ ...b, id: b.id, eta: b.dwell > 0 && Math.abs(b.at - goal) < 0.01 ? 0 : null }));
-        for (let t = 0; t < 100 && fleet.some(b => b.eta === null); t += 0.05) { step(fleet, list, busy, 0.05, time + t); for (const b of fleet) if (b.eta === null && b.halt === goal) b.eta = t; }
+        const i = near[2], goal = routes[i].way * near[3], fleet = buses.filter(b => b.i === i).map(b => ({ ...b, past: new Set(b.past), eta: b.dwell > 0 && Math.abs(b.at - goal) < 0.01 ? 0 : null }));
+        const mine = list.filter(c => c.i === i);
+        for (let t = 0; t < 100 && fleet.some(b => b.eta === null); t += 0.05) { step(fleet, mine, busy, 0.05, time + t); for (const b of fleet) if (b.eta === null && b.halt === goal) b.eta = t; }
         return fleet;
       };
       const mins = t => Math.floor(t / MINUTE + 0.2), put_ = (e, t) => { if (e.textContent !== t) e.textContent = t; };
@@ -481,15 +487,17 @@
         roadworks: g => { put(g, "path", { d: "M-20 14L0 -22L20 14Z", fill: "#fff", stroke: "#c8372d", "stroke-width": 6 }); put(g, "path", { d: "M-2 -5h0M-2 1L3 7M-2 1L-6 9M-1 2L6 2", stroke: "#111", "stroke-width": 3 }); put(g, "rect", { x: -50, y: -30, width: 17, height: 32, rx: 3, fill: "#111", "stroke-width": 2 }); const red = put(g, "circle", { cx: -41.5, cy: -21, r: 5.5, stroke: "none" }), green = put(g, "circle", { cx: -41.5, cy: -7, r: 5.5, stroke: "none" }); return t => { const stop = t % 12 < 9; red.setAttribute("fill", stop ? "#ff4b3e" : "#421"); green.setAttribute("fill", stop ? "#142" : "#4bdc6a"); }; }
       };
       const legal = (i, s) => clamp(s, 34 - routes[i].end, routes[i].end - 34);
-      const MOST = 3, label = b => b.dataset.name ||= b.textContent;
-      const tally = () => buttons.forEach(b => { const t = b.dataset.t, n = trouble.filter(c => c.type === t).length, name = label(b); if (t === "strike") b.setAttribute("aria-pressed", strike); else if (t !== "clear") { b.classList.toggle("on", n > 0); b.textContent = n > 1 ? `${name} \u00d7${n}` : name; b.setAttribute("aria-disabled", n >= MOST); } });
-      const clear = () => { trouble.forEach(c => c.g.remove()); trouble = []; strike = false; held = null; tally(); };
+      const label = b => b.dataset.name ||= b.textContent;
+      const tally = () => buttons.forEach(b => { const t = b.dataset.t, n = trouble.filter(c => c.type === t).length, name = label(b); if (t === "strike") b.setAttribute("aria-pressed", strike); else if (t !== "clear") { b.classList.toggle("on", n > 0); b.classList.toggle("many", n > 99); b.textContent = n > 1 ? `${name} \u00d7${n}` : name; } });
+      const clear = () => { trouble.forEach(c => c.g.remove()); trouble = []; strike = false; held = null; moved = true; for (const b of buses) b.past.clear(); tally(); };
       const start = type => {      // drop it on your road, between the next bus and you, or on another road once yours is full
-        if (trouble.filter(c => c.type === type).length >= MOST) return;
         const mine = near[2], goal = routes[mine].way * near[3], long = routes[mine].long, next = Math.min(...buses.filter(b => b.i === mine).map(b => (goal - b.at + long) % long).filter(d => d > 150), 900), least = { diversion: REACH + 12, protest: 100, collision: 62, roadworks: 66 }[type], ideal = goal - Math.max(least, next * 0.45);
-        const spots = routes.flatMap((q, i) => q.f(0)[1] > 300 ? [] : range(34 - q.end, q.end - 34, 60).filter(a => i !== mine || Math.abs(a - goal) >= least).map(a => { const p = q.f(q.way * a); return { i, a, room: Math.min(105 * zoom, ...trouble.map(c => { const o = routes[c.i].f(routes[c.i].way * c.s); return Math.hypot(o[0] - p[0], o[1] - p[1]); })), off: i === mine ? Math.abs(a - ideal) : 1e4 + Math.hypot(p[0] - near[0], p[1] - near[1]) }; }));
-        const fits = spots.filter(p => p.room >= 74 * zoom), best = (fits.length ? fits : spots).sort((a, b) => fits.length ? (a.i !== mine) - (b.i !== mine) || b.room - a.room || a.off - b.off : b.room - a.room)[0];
-        const g = put(troubles, "g", {}); trouble.push({ type, i: best.i, s: best.a, g, move: paint[type](g), late: 4.3 * trouble.filter(c => c.type === type).length }); tally();
+        const taken = trouble.map(c => routes[c.i].f(routes[c.i].way * c.s)), open = routes.map((q, i) => i).filter(i => routes[i].f(0)[1] <= 300);
+        const spot = (i, a) => { const p = routes[i].f(routes[i].way * a); return { i, a, p, room: Math.min(105 * zoom, ...taken.map(o => Math.hypot(o[0] - p[0], o[1] - p[1]))), off: i === mine ? Math.abs(a - ideal) : 1e4 + Math.hypot(p[0] - near[0], p[1] - near[1]) }; }, clearOf = (i, a) => i !== mine || Math.abs(a - goal) >= least;
+        const fits = open.flatMap(i => range(34 - routes[i].end, routes[i].end - 34, 60).filter(a => clearOf(i, a)).map(a => spot(i, a))).filter(p => p.room >= 74 * zoom);
+        const squeeze = () => Array.from({ length: 80 }, (_, n) => { const i = n % 3 ? open[Math.floor(Math.random() * open.length)] : mine, a = legal(i, (Math.random() * 2 - 1) * routes[i].end); return [i, a]; }).filter(([i, a]) => clearOf(i, a)).map(([i, a]) => spot(i, a)).sort((a, b) => b.room * (b.i === mine ? 1.5 : 1) - a.room * (a.i === mine ? 1.5 : 1))[0];      // no clear space left, so pile up in the widest gap
+        const best = fits.sort((a, b) => (a.i !== mine) - (b.i !== mine) || b.room - a.room || a.off - b.off)[0] || squeeze() || spot(open.find(i => i !== mine), 0);
+        const g = put(troubles, "g", {}); trouble.push({ type, i: best.i, s: best.a, g, move: paint[type](g), late: 4.3 * trouble.filter(c => c.type === type).length }); moved = true; tally();
       };
       buttons.forEach(b => b.addEventListener("click", () => {
         const type = b.dataset.t; if (type === "clear") clear(); else if (type === "strike") { strike = !strike; tally(); } else start(type);
@@ -498,26 +506,31 @@
       const where = e => { const q = svg.getBoundingClientRect(); return [((e.clientX - q.left) / q.width * 2 - 1) * half, ((e.clientY - q.top) / q.height * 2 - 1) * H]; };
       const drag = p => {
         if (held === "me") { me = [clamp(p[0], 12 - half, half - 12), clamp(p[1], -215, 215)]; find(); return; }
-        let best = Infinity; routes.forEach((q, i) => { for (let a = 34 - q.end; a < q.end - 34; a += 12) { const c = q.f(q.way * a), d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < best) { best = d; held.i = i; held.s = a; } } }); due = Math.min(due, 0.1);
+        let best = Infinity; routes.forEach((q, i) => { for (let a = 34 - q.end; a < q.end - 34; a += 12) { const c = q.f(q.way * a), d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < best) { best = d; held.i = i; held.s = a; } } }); due = Math.min(due, 0.1); moved = true;
       };
       svg.addEventListener("pointerdown", e => { const p = where(e); held = trouble.find(c => { const q = routes[c.i].f(routes[c.i].way * c.s); return Math.hypot(q[0] - p[0], q[1] - p[1]) < 38 * zoom; }) || "me"; if (e.isTrusted) svg.setPointerCapture(e.pointerId); if (held === "me") drag(p); wake(); });
       svg.addEventListener("pointermove", e => { if (held) { drag(where(e)); wake(); } });
-      for (const t of ["pointerup", "pointercancel"]) svg.addEventListener(t, () => { held = null; });
+      for (const t of ["pointerup", "pointercancel"]) svg.addEventListener(t, () => { held = null; moved = true; });
       return { home: () => [0, 0], draw(s, x, y, dt) {
         if (half !== s.half) {
           half = s.half; zoom = clamp(0.8 * 460 / svg.clientHeight, 1, 1.5); const across = Math.max(2, Math.round(half / 150 / zoom));
           routes = [...(zoom > 1.2 ? [-120, 96] : [-142, 4, 138]).map((c, i) => u => [u, c + 30 * Math.sin(u / 95 + i * 2.1) + 14 * Math.sin(u / 41 + i)]), ...(zoom > 1.2 ? [u => [u, 400]] : []), ...range(1, across, across - 1).map(i => u => [-half + (i - 0.5) * 2 * half / across + 34 * Math.sin(u / 80 + i * 1.8), u])].map((f, i) => { const end = i < 3 ? half : 230; return { f, end, way: i % 2 ? -1 : 1, long: 2 * end + 80 }; });
-          let id = 0; buses = routes.flatMap((q, i) => { if (q.f(0)[1] > 300) return []; const n = Math.max(2, Math.round(q.long / 330)); return Array.from({ length: n }, (_, k) => ({ id: id++, i, at: (k + 0.35 + 0.13 * i % 0.4) * q.long / n - q.end - 40, v: 0, dwell: 0, line: LINES[(i * 2 + k % 2) % LINES.length] })); }).slice(0, cabs.length);
+          let id = 0; buses = routes.flatMap((q, i) => { if (q.f(0)[1] > 300) return []; const n = Math.max(2, Math.round(q.long / 330)); return Array.from({ length: n }, (_, k) => ({ id: id++, i, at: (k + 0.35 + 0.13 * i % 0.4) * q.long / n - q.end - 40, v: 0, dwell: 0, hold: 0, past: new Set(), line: LINES[(i * 2 + k % 2) % LINES.length] })); }).slice(0, cabs.length);
           points = routes.flatMap(({ f, end }, i) => { const out = []; for (let u = -end + 24 + i * 7 % 30; u < end - 14; u += 70 * zoom) { const p = f(u); if (Math.abs(p[0]) < half - 10 && Math.abs(p[1]) < 220) out.push([p[0], p[1], i, u]); } return out; });
           halts = routes.map((q, i) => points.filter(p => p[2] === i).map(p => q.way * p[3])); tree = build(points, -half, -H, half, H); { const q = points.filter(p => p[2] === 1).sort((a, b) => Math.abs(a[0] + 0.3 * half) - Math.abs(b[0] + 0.3 * half))[0]; me = [q[0] + 8, q[1] + 32]; }
           clear(); find();
           road.setAttribute("d", routes.map(({ f, end }) => line(range(-end - 10, end + 10, 90).map(f))).join("")); boxes.setAttribute("d", leaves(tree).map(n => rect(n.box)).join("")); all.setAttribute("d", dots(points)); all.setAttribute("stroke-width", 7 * zoom); ring.setAttribute("r", 12 * zoom); you.setAttribute("r", 11 * zoom); here.setAttribute("style", OVER + `font-size:${20 * zoom}px`);
         }
         if (dt && !still.matches) { time += dt; step(buses, trouble, strike, dt, time); }
-        due -= dt; if (due <= 0) { board(); due = 0.35; }
+        due -= dt; if (due <= 0) { const t = performance.now(); board(); due = Math.max(0.35, (performance.now() - t) / 100); }
         looked.setAttribute("d", seen.map(rect).join("")); walk.setAttribute("d", line([me, near])); ring.setAttribute("cx", near[0]); ring.setAttribute("cy", near[1]); you.setAttribute("cx", me[0]); you.setAttribute("cy", me[1]);
-        const turns = trouble.filter(c => c.type === "diversion"); detour.setAttribute("d", turns.map(c => line(range(-REACH, REACH, 30).map(d => place(c.i, c.s + d, trouble)))).join("") || "M0 0"); detour.setAttribute("opacity", turns.length ? 1 : 0);
-        for (const c of trouble) { const p = routes[c.i].f(routes[c.i].way * c.s); c.g.setAttribute("transform", `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)}) scale(${zoom * (held === c ? 1.15 : 1)})`); c.move(time + c.late); }
+        if (moved) {
+          const turns = trouble.filter(c => c.type === "diversion"); let d = "";
+          routes.forEach((q, i) => { const mine = turns.filter(c => c.i === i); let run = []; const end = () => { if (run.length > 1) d += line(run); run = []; }; if (mine.length) for (let a = -q.end - REACH; a <= q.end + REACH; a += 6) { if (mine.some(c => Math.abs(a - c.s) < REACH)) run.push(place(i, a, mine)); else end(); } end(); });
+          detour.setAttribute("d", d || "M0 0"); detour.setAttribute("opacity", d ? 1 : 0);
+        }
+        const turnsTaken = Math.ceil(trouble.length / 40); frame++;      // with a lot on the map, they take turns to move
+        trouble.forEach((c, n) => { if (moved) { const p = routes[c.i].f(routes[c.i].way * c.s); c.g.setAttribute("transform", `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)}) scale(${zoom * (held === c ? 1.15 : 1)})`); } if (moved || (n + frame) % turnsTaken === 0) c.move(time + c.late); }); moved = false;
         const goal = routes[near[2]].way * near[3]; let arrived = false;
         cabs.forEach((e, n) => {
           const b = buses[n]; if (!b) { e.g.setAttribute("opacity", 0); return; } if (b.dwell > 0 && b.i === near[2] && Math.abs(b.at - goal) < 0.01) arrived = true;
