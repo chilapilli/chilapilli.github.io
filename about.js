@@ -479,7 +479,7 @@
       } };
     },
 
-    /* The Portico and Jeremy Bentham in his glass case. His eyes follow the cursor, he lifts his hat when it comes close, and it scares the pigeons. */
+    /* The Portico and the pigeons in the main quad. They potter about and fly off when the cursor gets close. */
     ucl(add) {
       const INK = "#17110f", group = () => add("g"), into = g => (d, fill, more = {}) => { const e = add(d === "o" ? "ellipse" : "path", { fill, stroke: INK, "stroke-width": 2, ...more }); if (d !== "o") e.setAttribute("d", d); g.append(e); return e; };
       const portico = group(), stone = into(portico), W = "#fff", thin = { stroke: W, "stroke-width": 2.4 };
@@ -487,52 +487,32 @@
       stone("M-196 -44L0 -100L196 -44ZM-150 -52L0 -92L150 -52Z", "#111", thin); stone("M-200 -44H200V-24H-200Z", "#111", thin); stone("M-310 -24H-200V130H-310ZM200 -24H310V130H200Z", "#111", thin);
       stone("M-292 6H-262V60H-292ZM-248 6H-218V60H-248ZM218 6H248V60H218ZM262 6H292V60H262Z", "none", { ...thin, "stroke-width": 1.8 });
       stone(range(0, 9, 9).map(i => { const c = -180 + i * 40; return `M${c - 9} -20H${c + 9}M${c - 7} -20V126M${c + 7} -20V126M${c - 10} 126H${c + 10}`; }).join(""), "none", { ...thin, "stroke-width": 2.2 });
-      stone(range(0, 5, 5).map(i => `M${-205 - i * 12} ${130 + i * 13}H${205 + i * 12}`).join("") + "M-330 200H330", "none", thin);
-      const box = group(), man = into(box), head = group(), face = into(head), hat = group(), straw = into(hat), glass = group(), shine = into(glass);
-      man("M-112 -212H112V200H-112Z", "#262220", { stroke: "none" }); man("M-66 -52H66V60H-66ZM-78 118H78V136H-78ZM-78 136H-64V198H-78ZM64 136H78V198H64Z", "#7a4c2d");
-      man("M-50 116C-52 146 -48 166 -46 188H-22C-20 166 -14 146 -14 116ZM50 116C52 146 48 166 46 188H22C20 166 14 146 14 116Z", "#f1ece2"); man("M-50 184H-18V198H-60C-62 190 -56 186 -50 184ZM50 184H18V198H60C62 190 56 186 50 184Z", "#241c19");
-      man("M-30 -46C-62 -40 -78 -18 -82 20C-86 60 -86 90 -76 118H76C86 90 86 60 82 20C78 -18 62 -40 30 -46Z", "#5a3d2c"); man("M-20 -46L-26 84H26L20 -46Z", "#cdb98f"); man("M-10 76C-34 70 -62 80 -64 104C-66 128 -52 138 -34 138C-14 138 -6 124 -4 104ZM10 76C34 70 62 80 64 104C66 128 52 138 34 138C14 138 6 124 4 104Z", "#d9c7a2");
-      man("M-16 -50C-24 -34 -20 -10 -10 6L0 14L10 6C20 -10 24 -34 16 -50Z", "#fbf7ef"); man("M-9 -28Q0 -20 9 -28M-9 -14Q0 -6 9 -14", "none", { "stroke-width": 1.5 }); man("M0 28V30M0 46V48M0 64V66", "none", { "stroke-width": 5 });
-      man("M-60 0C-58 34 -62 60 -44 92M60 0C58 34 62 60 44 92", "none"); man("M72 196L34 66", "none", { stroke: "#a87842", "stroke-width": 7 });
-      man("M-60 88C-62 76 -34 74 -28 86C-24 100 -34 110 -46 108C-56 106 -60 100 -60 88ZM60 88C62 76 34 74 28 86C24 100 34 110 46 108C56 106 60 100 60 88Z", "#efe6d2");
-      face("M-32 -134C-54 -118 -56 -76 -46 -48C-36 -44 -26 -50 -24 -60H24C26 -50 36 -44 46 -48C56 -76 54 -118 32 -134Z", "#e9e4da"); face("M-30 -128C-34 -100 -30 -72 -14 -60C-6 -54 6 -54 14 -60C30 -72 34 -100 30 -128Z", "#e9b896");
-      face("M-19 -112Q-12 -117 -5 -112M19 -112Q12 -117 5 -112", "none", { stroke: "#b9aea0", "stroke-width": 3.4 }); face("M0 -100C-3 -92 -6 -86 -3 -84H4", "none", { stroke: "#a9704f" });
-      const smile = face("M-9 -73Q0 -69 9 -73", "none", { stroke: "#8c4a35", "stroke-width": 2.6 });
-      const eyes = [-12, 12].map(c => [face("o", "#fff", { cx: c, cy: -101, rx: 7, ry: 5.6, "stroke-width": 1.4 }), face("o", "#2d4a63", { cx: c, cy: -101, rx: 3.3, ry: 3.3, stroke: "none" }), c]);
-      straw("M-31 -134C-34 -160 -28 -176 0 -177C28 -176 34 -160 31 -134Z", "#dcb865"); straw("M-32 -146Q0 -138 32 -146L31 -134Q0 -126 -31 -134Z", "#3a2b22"); straw("M-64 -134C-40 -124 40 -124 64 -134C60 -142 44 -140 31 -136Q0 -128 -31 -136C-44 -140 -60 -142 -64 -134Z", "#e8c778");
-      shine("M-112 -212H112V200H-112Z", "none", { stroke: W, "stroke-width": 5 }); shine("M-92 -120L-40 -196M-92 -86L-70 -118M60 178L96 126", "none", { stroke: W, "stroke-width": 3, opacity: 0.35 });
-      const hello = add("text"); hello.textContent = "good day";
-      const r = random(31), birds = range(1, 7, 6).map(() => { const g = group(), draw = into(g), look = { "stroke-width": 1.4 }; draw("M-13 2C-10 -8 2 -9 7 -10C8 -16 16 -16 17 -10L22 -8L16 -6C14 4 4 8 -4 6L-18 8Z", "#b9bfc6", look); return { g, wing: draw("M-6 -3C-2 -8 6 -6 6 -1C2 4 -8 4 -12 4Z", "#7f8992", look), legs: draw("M0 6V12M4 6V12", "none", { stroke: "#e08a72", "stroke-width": 2 }) }; });
-      let half = 0, spots = [], time = 0, lift = 0, ox = 0;
+      stone(range(0, 5, 5).map(i => `M${-205 - i * 12} ${130 + i * 13}H${205 + i * 12}`).join(""), "none", thin); const ground = add("path", { "stroke-width": 2.4 });
+      const r = random(31), birds = range(1, 26, 25).map(() => { const g = group(), draw = into(g), look = { "stroke-width": 1.4 }; draw("M-13 2C-10 -8 2 -9 7 -10C8 -16 16 -16 17 -10L22 -8L16 -6C14 4 4 8 -4 6L-18 8Z", "#b9bfc6", look); return { g, wing: draw("M-6 -3C-2 -8 6 -6 6 -1C2 4 -8 4 -12 4Z", "#7f8992", look), legs: draw("M0 6V12M4 6V12", "none", { stroke: "#e08a72", "stroke-width": 2 }) }; });
+      let half = 0, spots = [], time = 0, flock = [];
       return { home: () => [0, 40], draw(s, x, y, dt, active) {
         if (half !== s.half) {
-          half = s.half; const wide = half > 420, k = wide ? Math.min(1, (half - 60) / 560) : 0.78; ox = wide ? Math.min(250, half - 240) : 0;
-          const px = wide ? ox - 132 - 310 * k : 0, py = 200 * (1 - k); portico.setAttribute("transform", `translate(${px} ${py}) scale(${k})`); portico.setAttribute("opacity", wide ? 0.9 : 0.45);
-          for (const g of [box, glass]) g.setAttribute("transform", `translate(${ox} 0)`);
-          const on = (u, v) => [px + u * k, py + v * k - 12];
-          spots = (wide ? [on(-150, -57), on(120, -65), on(-280, -24), on(-230, 156), on(-120, 143), on(-30, 169), on(90, 182), on(180, 156), on(270, -24), on(-300, 200), on(30, 130), on(-190, 200)] : [[-200, 188], [-165, 188], [-138, 188], [138, 188], [168, 188], [200, 188], on(-260, -24), on(260, -24), on(230, 156), on(-230, 156)]);
-          birds.forEach((b, i) => { b.spot = i * 2 % spots.length; if (birds.slice(0, i).some(o => o.spot === b.spot)) b.spot = spots.findIndex((_, n) => !birds.slice(0, i).some(o => o.spot === n)); b.p = [...spots[b.spot]]; b.t = 1; b.way = r() < 0.5 ? -1 : 1; });
+          half = s.half; const wide = half > 420, k = wide ? 0.9 : 0.66, py = 160 - 200 * k, edge = wide ? half - 125 : half - 20;
+          portico.setAttribute("transform", `translate(0 ${py}) scale(${k})`); ground.setAttribute("d", `M${-edge} 160H${edge}`);
+          spots = [[-150, -57], [-60, -83], [100, -72], [-280, -24], [-225, -24], [250, -24], [295, -24], [-120, 143], [-190, 156], [40, 130], [150, 169], [-40, 182], [215, 182]].map(([u, v]) => [u * k, py + v * k - 12, 0]);
+          for (let gap = 60; spots.length < (wide ? 38 : 24);) { const p = [(r() * 2 - 1) * edge, 160 + r() * 48, 1]; if (spots.every(q => Math.hypot(p[0] - q[0], 2 * (p[1] - q[1])) > gap)) spots.push(p); else gap *= 0.99; }
+          flock = birds.slice(0, wide ? 26 : 14); birds.forEach((b, i) => b.g.setAttribute("opacity", i < flock.length ? 1 : 0));
+          const order = spots.map((_, n) => n).sort(() => r() - 0.5); flock.forEach((b, i) => { b.spot = order[i]; b.p = [...spots[b.spot]]; b.t = 1; b.way = r() < 0.5 ? -1 : 1; });
         }
         time += dt;
-        const hx = ox, hy = -112, look = active ? [x - hx, y - hy + 10] : [90 * Math.sin(time * 0.7), 20], far = Math.hypot(...look) || 1, near = active && Math.hypot(x - hx, y - hy) < 105;
-        lift += ((near ? 1 : 0) - lift) * (still.matches ? 1 : 1 - Math.exp(-9 * dt));
-        const lean = [look[0] / far * Math.min(4, far / 40), look[1] / far * Math.min(3, far / 50)], shut = !still.matches && time % 3.7 < 0.14;
-        head.setAttribute("transform", `translate(${ox + lean[0]} ${lean[1]})`); hat.setAttribute("transform", `translate(${ox + lean[0] + 6 * lift} ${lean[1] - 27 * lift}) rotate(${10 * lift} 0 -134)`);
-        const g = Math.min(1, far / 30); eyes.forEach(([white, iris, c]) => { white.setAttribute("ry", shut ? 0.6 : 5.6); iris.setAttribute("ry", shut ? 0 : 3.3); iris.setAttribute("cx", c + 3.4 * g * look[0] / far); iris.setAttribute("cy", -101 + 2.2 * g * look[1] / far); });
-        smile.setAttribute("d", `M-9 ${-73 - 2 * lift}Q0 ${-69 + 5 * lift} 9 ${-73 - 2 * lift}`);
-        hello.setAttribute("x", ox + (half > 420 ? 126 : 118)); hello.setAttribute("y", -150); hello.setAttribute("opacity", lift.toFixed(2)); hello.setAttribute("style", `font-size:${half > 420 ? 26 : 22}px`);
-        birds.forEach((b, i) => {
-          if (b.t >= 1 && !still.matches && (active && Math.hypot(x - b.p[0], y - b.p[1]) < 62 || r() < dt * 0.03)) {
-            const free = spots.map((_, n) => n).filter(n => !birds.some(o => o.spot === n) && (!active || Math.hypot(x - spots[n][0], y - spots[n][1]) > 110));
+        flock.forEach((b, i) => {
+          if (b.t >= 1 && !still.matches && (active && Math.hypot(x - b.p[0], y - b.p[1]) < 75 || r() < dt * 0.025)) {
+            const free = spots.map((_, n) => n).filter(n => !flock.some(o => o.spot === n) && (!active || Math.hypot(x - spots[n][0], y - spots[n][1]) > 110));
             if (free.length) { b.spot = free[Math.floor(r() * free.length)]; b.from = [...b.p]; b.t = 0; b.way = spots[b.spot][0] < b.p[0] ? -1 : 1; b.long = 0.7 + Math.hypot(spots[b.spot][0] - b.p[0], spots[b.spot][1] - b.p[1]) / 420; }
           }
-          const up = b.t < 1;
-          if (up) { b.t = Math.min(1, b.t + dt / b.long); const q = spots[b.spot], e = b.t * b.t * (3 - 2 * b.t); b.p = [b.from[0] + (q[0] - b.from[0]) * e, b.from[1] + (q[1] - b.from[1]) * e - 70 * Math.sin(Math.PI * e)]; }
+          const up = b.t < 1, q = spots[b.spot];
+          if (up) { b.t = Math.min(1, b.t + dt / b.long); const e = b.t * b.t * (3 - 2 * b.t); b.p = [b.from[0] + (q[0] - b.from[0]) * e, b.from[1] + (q[1] - b.from[1]) * e - 90 * Math.sin(Math.PI * e)]; b.since = time; }
+          else if (q[2] && !still.matches) { const a = 0.5 + i % 4 * 0.1, w = time - (b.since || 0); b.p = [q[0] + 13 * Math.sin(w * a), q[1]]; b.way = Math.cos(w * a) < 0 ? -1 : 1; }
           const nod = up ? 0 : 1.6 * Math.max(0, Math.sin(time * 5 + i * 2)) * (Math.sin(time * 0.8 + i) > 0 ? 1 : 0);
           b.g.setAttribute("transform", `translate(${b.p[0].toFixed(1)} ${(b.p[1] + nod).toFixed(1)}) scale(${b.way * 1.15} 1.15)`);
           b.wing.setAttribute("transform", up ? `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(time * 26 + i)).toFixed(2)})` : ""); b.legs.setAttribute("opacity", up ? 0 : 1);
         });
-        return !still.matches || Math.abs((near ? 1 : 0) - lift) > 0.01;
+        return !still.matches;
       } };
     },
 
