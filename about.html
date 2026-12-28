@@ -65,10 +65,13 @@ main p+p{margin-top:.7em}
 .amount input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:#fff;border:0;border-radius:0}.amount input::-moz-range-thumb{width:22px;height:22px;background:#fff;border:0;border-radius:0}
 .amount input:focus-visible{outline:3px solid var(--physics);outline-offset:3px}
 [data-graphic=tones] svg{touch-action:none}
+.stage button.play{top:calc(var(--sh) + 8px);bottom:auto;left:auto;right:var(--g);width:auto;height:36px;padding:0 14px;border-width:2px;font:700 17px/1 "Helvetica Neue",Helvetica,Arial,sans-serif}
 footer{display:flex;gap:1.2em}
 @media(max-width:1050px){.list{gap:3px;--step:33px}.stage{--sh:clamp(330px,50vh,540px)}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.boys .head{text-align:right}.girls .head{padding:0}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.stage .list button{width:30px;height:30px;font-size:14px}}
 @media(max-width:800px){.stage{--sh:min(52vh,94vw)}.stage button{top:auto;bottom:16px;width:48px;height:48px}.stage p{min-height:206px;padding-bottom:78px}.next{right:auto;left:calc(var(--g) + 56px)}.count{bottom:30px}h1{font-size:17.2vw}main div{grid-column:1/-1}}
 @media(max-width:800px){.match{padding:10px var(--g) 0;gap:4px}.side{grid-template-rows:16px repeat(4,minmax(0,1fr))}.head{font-size:12px}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.girls .head{padding:0}.boys .head{text-align:right}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.list{gap:3px}.stage .match button{font-size:14px}.stage .list button{width:30px;height:30px}.stage .bar button{height:40px;padding:0 9px}.stage .bar .run{min-width:92px}.bar{flex-wrap:wrap;gap:5px 10px}.say{order:-1;width:100%;height:17px;padding:0;font-size:13.5px;line-height:17px;white-space:nowrap}}
+@media(min-width:801px){.stage [data-graphic=tones] p{padding-right:130px}}
+@media(max-width:800px){.stage button.play{top:auto;bottom:var(--g);left:50%;right:auto;height:44px}}
 </style>
 </head>
 <body>
@@ -77,7 +80,7 @@ footer{display:flex;gap:1.2em}
 <div class="stage" role="group" aria-label="Interactive drawings">
 <div class="graphic" data-graphic="flight"><p><b>Moving</b>I moved from Hong Kong to the UK when I was 14. The solid line is the shortest way. The dashed one only looks straight on a flat map.</p></div>
 <div class="graphic" data-graphic="ucl" hidden><p><b>UCL</b>I go to UCL. There are a lot of pigeons in the main quad in winter.</p></div>
-<div class="graphic" data-graphic="tones" hidden><p><b>Languages</b>I speak Cantonese and Mandarin, where the tune changes the word. Draw a tone and see what you just said.</p></div>
+<div class="graphic" data-graphic="tones" hidden><p><b>Languages</b>I speak Cantonese and Mandarin, where the tune changes the word. Draw a tone, see what you just said, then play it.</p><button class="play" type="button">Play it</button></div>
 <div class="graphic" data-graphic="dogs" hidden><p><b>My dogs</b>They both run straight at the treat, so each one draws a pursuit curve. You’re holding the treat.</p></div>
 <div class="graphic" data-graphic="kebab" hidden><p><b>Kebabs</b>I’m obsessed with kebabs. A doner is a solid of revolution, so an integral says how many are left. Carve it, but don’t cut through the middle.</p></div>
 <div class="graphic" data-graphic="coffee" hidden><p><b>Coffee</b>I like brewing coffee. This is Newton’s law of cooling, or how long to wait before drinking it.</p></div>
@@ -98,6 +101,6 @@ footer{display:flex;gap:1.2em}
 <p>Found a mistake, or just want to say hi? <a href="mailto:chi.tsang.25@ucl.ac.uk">Send me an email</a>. There’s also <a href="matthew-tsang-cv.pdf">my CV</a>.</p>
 </div></main>
 <footer><a href="matthew-tsang-cv.pdf">CV</a><a href="https://github.com/chilapilli" rel="me">GitHub</a><a href="https://www.linkedin.com/in/matthewtsang056" rel="me">LinkedIn</a></footer>
-<script src="about.js?v=513f718f"></script>
+<script src="about.js?v=cab41909"></script>
 </body>
 </html>
