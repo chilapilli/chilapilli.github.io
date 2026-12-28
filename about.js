@@ -470,11 +470,17 @@
         for (let t = 0; t < 100 && fleet.some(b => b.eta === null); t += 0.05) { step(fleet, mine, busy, 0.05, time + t); for (const b of fleet) if (b.eta === null && b.halt === goal) b.eta = t; }
         return fleet;
       };
+      const JOKES = [["Honestly, just walk.", "It’s good for you.", "See you in an hour."], ["Your driver has gone", "to get a kebab.", "Extra chilli sauce."], ["Your bus is now", "a permanent structure.", "Rent from £1,400 a month."], ["A pigeon just", "overtook your bus.", "It was walking."], ["Good news:", "your bus is on its way.", "Bad news: so is summer."], ["Have you tried", "being somewhere else?", "Most people have."]];
+      let fed = -1, stuckAt = 0;
       const mins = t => Math.floor(t / MINUTE + 0.2), put_ = (e, t) => { if (e.textContent !== t) e.textContent = t; };
       const board = () => {
         const i = near[2], goal = routes[i].way * near[3], shut = closed(i, goal, trouble), now = forecast(trouble, strike), usual = forecast([], false), list = shut ? [] : now.filter(b => b.eta !== null || true).sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999));
         put_(head, shut ? "Your stop is closed" : "Your stop"); put_(head.nextElementSibling, `found by checking ${checked} of ${points.length}`);
+        const jam = !shut && list.filter(b => b.eta === null).length >= Math.min(2, list.length) && list.every(b => b.eta === null || mins(b.eta) >= 5);      // nothing is coming, so the board gives up
+        if (!jam) stuckAt = 0; else if (!stuckAt) { stuckAt = time || 1; fed = (fed + 1) % JOKES.length; } else if (time - stuckAt > 6) { stuckAt = time; fed = (fed + 1) % JOKES.length; }
+        if (jam) { put_(head, "Your stop has given up"); put_(head.nextElementSibling, "sorry about this"); }
         rows.forEach((r, n) => {
+          r[0].parentNode.classList.toggle("joke", jam); if (jam) { put_(r[1], JOKES[fed][n]); return; }
           const b = list[n]; if (!b) { put_(r[0], shut && !n ? "!" : ""); put_(r[1], shut ? ["Diversion in place", "Try another stop"][n] || "" : ""); put_(r[2], ""); put_(r[3], ""); return; }
           const m = b.eta === null ? 99 : mins(b.eta), late = m - mins(usual.find(u => u.id === b.id).eta ?? 0);
           put_(r[0], b.line[0]); put_(r[1], b.line[1]); put_(r[2], b.eta === null ? "30+ min" : m < 1 ? "due" : `${m} min`); put_(r[3], late > 0 && b.eta !== null ? `+${late}` : "");
@@ -488,7 +494,7 @@
       };
       const legal = (i, s) => clamp(s, 34 - routes[i].end, routes[i].end - 34);
       const label = b => b.dataset.name ||= b.textContent;
-      const tally = () => buttons.forEach(b => { const t = b.dataset.t, n = trouble.filter(c => c.type === t).length, name = label(b); if (t === "strike") b.setAttribute("aria-pressed", strike); else if (t !== "clear") { b.classList.toggle("on", n > 0); b.classList.toggle("many", n > 99); b.textContent = n > 1 ? `${name} \u00d7${n}` : name; } });
+      const tally = () => buttons.forEach(b => { const t = b.dataset.t, n = trouble.filter(c => c.type === t).length, name = label(b); if (t === "strike") b.setAttribute("aria-pressed", strike); else if (t !== "clear") { b.classList.toggle("on", n > 0); b.classList.toggle("many", n > 9); b.textContent = n > 1 ? `${name} \u00d7${n}` : name; } });
       const clear = () => { trouble.forEach(c => c.g.remove()); trouble = []; strike = false; held = null; moved = true; for (const b of buses) b.past.clear(); tally(); };
       const start = type => {      // drop it on your road, between the next bus and you, or on another road once yours is full
         const mine = near[2], goal = routes[mine].way * near[3], long = routes[mine].long, next = Math.min(...buses.filter(b => b.i === mine).map(b => (goal - b.at + long) % long).filter(d => d > 150), 900), least = { diversion: REACH + 12, protest: 100, collision: 62, roadworks: 66 }[type], ideal = goal - Math.max(least, next * 0.45);
