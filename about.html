@@ -64,35 +64,36 @@ main p+p{margin-top:.7em}
 .amount input{-webkit-appearance:none;appearance:none;width:clamp(120px,18vw,260px);height:32px;margin:0;background:linear-gradient(#fff,#fff) center/100% 2.6px no-repeat;cursor:pointer}
 .amount input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:#fff;border:0;border-radius:0}.amount input::-moz-range-thumb{width:22px;height:22px;background:#fff;border:0;border-radius:0}
 .amount input:focus-visible{outline:3px solid var(--physics);outline-offset:3px}
-[data-graphic=tones] svg{touch-action:none}
+[data-graphic=tones] svg,[data-graphic=vans] svg{touch-action:none}
+.theatre{flex:1;min-height:0}.theatre[hidden],.board[hidden]{display:none}.graphic .scene{width:100%;height:100%;cursor:default;overflow:visible}.graphic .name{font-size:13px}.graphic .speech{font-size:16px;fill:var(--ink)}
 .stage button.play{top:calc(var(--sh) - 32px);bottom:auto;left:auto;right:var(--g);width:auto;height:64px;padding:0 28px;background:#fff;color:var(--ink);font:700 26px/1 "Helvetica Neue",Helvetica,Arial,sans-serif}
 footer{display:flex;gap:1.2em}
 @media(max-width:1050px){.list{gap:3px;--step:33px}.stage{--sh:clamp(330px,50vh,540px)}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.boys .head{text-align:right}.girls .head{padding:0}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.stage .list button{width:30px;height:30px;font-size:14px}}
 @media(max-width:800px){.stage{--sh:min(52vh,94vw)}.stage button{top:auto;bottom:16px;width:48px;height:48px}.stage p{min-height:206px;padding-bottom:78px}.next{right:auto;left:calc(var(--g) + 56px)}.count{bottom:30px}h1{font-size:17.2vw}main div{grid-column:1/-1}}
 @media(max-width:800px){.match{padding:10px var(--g) 0;gap:4px}.side{grid-template-rows:16px repeat(4,minmax(0,1fr))}.head{font-size:12px}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.girls .head{padding:0}.boys .head{text-align:right}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.list{gap:3px}.stage .match button{font-size:14px}.stage .list button{width:30px;height:30px}.stage .bar button{height:40px;padding:0 9px}.stage .bar .run{min-width:92px}.bar{flex-wrap:wrap;gap:5px 10px}.say{order:-1;width:100%;height:17px;padding:0;font-size:13.5px;line-height:17px;white-space:nowrap}}
-@media(min-width:801px){.stage [data-graphic=tones] p{padding-right:190px}.stage button.play:hover{background:var(--ink);color:#fff}}
+@media(min-width:801px){.stage [data-graphic=tones] p{padding-right:190px}[data-graphic=vans] .amount{top:calc(var(--sh) + 40px);right:calc(var(--g) + 60px)}.stage [data-graphic=vans] p{padding-right:min(490px,52vw)}.stage button.play:hover{background:var(--ink);color:#fff}}
 @media(max-width:800px){.stage button.play{top:auto;bottom:16px;left:calc(var(--g) + 116px);right:auto;height:48px;padding:0 20px;font-size:21px}}
+@media(max-width:800px){.stage [data-graphic=vans] .play{font-size:16px;padding:0 10px}[data-graphic=vans] .amount input{width:92px}}
 </style>
 </head>
 <body>
 <nav><a href="./">Some Notes</a></nav>
 <h1>About me</h1>
 <div class="stage" role="group" aria-label="Interactive drawings">
-<div class="graphic" data-graphic="flight"><p><b>Moving</b>I moved from Hong Kong to the UK when I was 14. The solid line is the shortest way. The dashed one only looks straight on a flat map.</p></div>
+<div class="graphic" data-graphic="flight"><p><b>Moving</b>I moved from Hong Kong to the UK when I was 14. You’re the storm cloud, and the plane has to get round you.</p></div>
 <div class="graphic" data-graphic="ucl" hidden><p><b>UCL</b>I go to UCL. There are a lot of pigeons in the main quad in winter.</p></div>
 <div class="graphic" data-graphic="tones" hidden><p><b>Languages</b>I speak Cantonese and Mandarin, where the tune changes the word. Draw a tone, see what you just said, then play it.</p><button class="play" type="button">Play it</button></div>
-<div class="graphic" data-graphic="dogs" hidden><p><b>My dogs</b>They both run straight at the treat, so each one draws a pursuit curve. You’re holding the treat.</p></div>
+<div class="graphic" data-graphic="dogs" hidden><p><b>My dogs</b>They look grumpy, but they aren’t. You’re holding the treat, and they both run straight at it.</p></div>
 <div class="graphic" data-graphic="kebab" hidden><p><b>Kebabs</b>I’m obsessed with kebabs. A doner is a solid of revolution, so an integral says how many are left. Carve it, but don’t cut through the middle.</p></div>
 <div class="graphic" data-graphic="coffee" hidden><p><b>Coffee</b>I like brewing coffee. This is Newton’s law of cooling, or how long to wait before drinking it.</p></div>
 <div class="graphic" data-graphic="nines" hidden><p><b>GCSEs</b>These went fine. Run over the 9s to turn them into 6s and see how low you can get my average.</p></div>
-<div class="graphic" data-graphic="darts" hidden><p><b>Darts</b>I did a project building a dartboard that keeps score with cameras. Keep aiming at one spot and your darts pile up into a bell curve.</p></div>
-<div class="graphic" data-graphic="football" hidden><p><b>Football</b>I did a hackathon project working out who has the ball in a real match. Here, each player gets the space they’re closest to.</p></div>
-<div class="graphic" data-graphic="rugby" hidden><p><b>Rugby</b>I used to play rugby. You can take a conversion from anywhere in line with the try. The dotted curve is where the posts look widest.</p></div>
-<div class="graphic" hidden><div class="match"></div><p><b>Love</b>I wrote a maths essay about finding love. Drag the letters to set who likes who, then match them with the Gale-Shapley algorithm.</p></div>
+<div class="graphic" data-graphic="darts" hidden><p><b>Darts</b>I did a project building a dartboard that keeps score with cameras. Click to throw when the ring is small. Your darts pile up into a bell curve.</p></div>
+<div class="graphic" data-graphic="football" hidden><p><b>Football</b>I did a hackathon project on who controls the ball. You’re green. Click to pass, and whoever’s zone it lands in gets it.</p></div>
+<div class="graphic" hidden><div class="match"></div><p><b>Love</b>I wrote a maths essay about finding love. Drag the letters to set who likes who, then watch the Gale-Shapley algorithm match them.</p></div>
 <div class="graphic" data-graphic="stops" hidden><p><b>Bus app</b>I made an app that tracks live buses. You’re the big dot. It finds your nearest stop by only checking the shaded boxes, then a bus comes.</p></div>
-<div class="graphic" data-graphic="buses" hidden><p><b>Buses</b>I did a project grouping 140,000 bus stops with k-means clustering. Move a centre or add more, and the stops regroup.</p><label class="amount">Centres<input type="range" min="1" max="15" value="9"><output>9</output></label></div>
-<div class="graphic" data-graphic="wells" hidden><p><b>Well logs</b>I did a project with a friend tracing the curves on a thousand of these scans. The line finds the best path through the mess.</p></div>
-<span class="count" aria-hidden="true">1/14</span>
+<div class="graphic" data-graphic="vans" hidden><p><b>Kebab vans</b>Drag the vans so nobody walks too far, then see if k-means can beat you. I used it to group 140,000 places.</p><label class="amount">Vans<input type="range" min="1" max="10" value="5"><output>5</output></label><button class="play" type="button">Run k-means</button></div>
+<div class="graphic" data-graphic="wells" hidden><p><b>Well logs</b>I did a project with a friend tracing the curves on a thousand of these scans. The line finds the best path through the mess. Slide the ball across to find the oil.</p></div>
+<span class="count" aria-hidden="true">1/13</span>
 <button class="prev" type="button" aria-label="Previous drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12H3M11 4l-8 8 8 8"/></svg></button><button class="next" type="button" aria-label="Next drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19M13 4l8 8-8 8"/></svg></button>
 </div>
 <main><div>
@@ -101,6 +102,6 @@ footer{display:flex;gap:1.2em}
 <p>Found a mistake, or just want to say hi? <a href="mailto:chi.tsang.25@ucl.ac.uk">Send me an email</a>. There’s also <a href="matthew-tsang-cv.pdf">my CV</a>.</p>
 </div></main>
 <footer><a href="matthew-tsang-cv.pdf">CV</a><a href="https://github.com/chilapilli" rel="me">GitHub</a><a href="https://www.linkedin.com/in/matthewtsang056" rel="me">LinkedIn</a></footer>
-<script src="about.js?v=cab41909"></script>
+<script src="about.js?v=c0533751"></script>
 </body>
 </html>
