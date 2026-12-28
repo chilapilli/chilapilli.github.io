@@ -1062,7 +1062,10 @@
         const good = all.filter(c => miss(c) <= best + (goal > 5 ? 2 : goal > 1 ? 1 : 0)), tough = good.filter(c => c.hard), easy = good.filter(c => !c.hard), one = pickOne(tough.length && (!easy.length || Math.random() < [0.4, 0.65, 0.8][told.length]) ? tough : easy); used.push(one.type); maybe = one.rest; told.push(one.words);
       };
       const FINDS = [["A bone. The dogs want it.", g => { g("M-13 -5A8 8 0 1 0 -23 -1A8 8 0 1 0 -13 7L13 7A8 8 0 1 0 23 3A8 8 0 1 0 13 -5Z", "#fff"); }], ["A Nokia. Still on 80%.", g => { g("M-13 -25H13Q16 -25 16 -21V22Q16 27 11 27H-11Q-16 27 -16 22V-21Q-16 -25 -13 -25Z", "#4c6a94"); g("M-10 -18H10V0H-10Z", "#b8d08a"); g("M-8 8h0M0 8h0M8 8h0M-8 17h0M0 17h0M8 17h0", "none", { stroke: "#fff", "stroke-width": 5 }); }], ["You hit the Northern line.", g => { g("M-20 24V-10Q-20 -26 0 -26Q20 -26 20 -10V24Z", "#e8e8e8"); g("M-15 -12Q-14 -19 -4 -20V0H-15ZM15 -12Q14 -19 4 -20V0H15Z", "#20242c"); g("M-20 6H20V24H-20Z", "#dc241f"); g("M-13 15h0M13 15h0", "none", { stroke: "#ffe9a3", "stroke-width": 7 }); }], ["A sausage roll. Still warm.", g => { g("M-26 -8Q-26 -14 -18 -14H18Q26 -14 26 -8V8Q26 14 18 14H-18Q-26 14 -26 8Z", "#d99a4e"); g("M-14 -9L-8 9M-2 -9L4 9M10 -9L16 9", "none", { stroke: "#8f5a22", "stroke-width": 3 }); }], ["Richard III. Not again.", g => { g("M-20 14L-24 -14L-10 0L0 -20L10 0L24 -14L20 14Z", "#ffd84d"); g("M-11 8h0M0 8h0M11 8h0", "none", { stroke: "#dc241f", "stroke-width": 6 }); }]];
-      const PUDDLES = ["Water. That was a mains pipe.", "Just water. Very hydrating.", "Someone’s swimming pool."], OILY = ["Oil! You’re basically Texas now.", "Oil! The dogs want a cut.", "Oil! The maths degree paid off."];
+      const PUDDLES = ["Water. That was a mains pipe.", "Just water. Very hydrating.", "Someone’s swimming pool."], OILY = ["Oil! You’re basically Texas now.", "Oil! First go. Show-off.", "Oil! The maths degree paid off."];
+      // striking oil after a miss brings back the last thing you dug up
+      const CALLBACK = { bone: "Oil! The dogs want a cut.", Nokia: "Oil! Ring home on the Nokia.", Northern: "Oil! Mind the gap.", sausage: "Oil! And you got lunch.", Richard: "Oil! Richard III wants half.", mains: "Oil! That’ll pay for the pipe.", hydrating: "Oil! Much less hydrating.", pool: "Oil! You can fix their pool." };
+      const cheer = () => { const last = found[found.length - 1]; return last ? CALLBACK[Object.keys(CALLBACK).find(k => last.includes(k))] : pickOne(OILY); };
       const bury = (x, make) => { const g = add("g"), e = { g, x, t: 0 }; loot.append(g); make((d, fill, more = {}) => g.append(add("path", { d, fill, stroke: "#111", "stroke-width": 2.5, ...more }))); items.push(e); };
       const Y = j => (j - (ROWS - 1) / 2) * STEP, X = i => -half + edge + i * STEP, mid = p => Math.round((p + 0.5) * cols / plots - 0.5), plotOf = i => Math.min(plots - 1, Math.floor(i * plots / cols));
       const survey = () => {
@@ -1098,7 +1101,7 @@
       };
       const strike = p => {
         const k = kind[p]; spent.push(p); left--; money += k === "oil" ? 9 : -1; tone = TINT[k]; flash = 2.8; won = k === "oil"; over = won || !left;
-        const pool = k === "water" ? PUDDLES : FINDS.map(f => f[0]), fresh = pool.filter(t => !found.includes(t)); word = won ? pickOne(OILY) : pickOne(fresh); found.push(word); if (k === "shale") bury(X(mid(p)), FINDS.find(f => f[0] === word)[1]);
+        const pool = k === "water" ? PUDDLES : FINDS.map(f => f[0]), fresh = pool.filter(t => !found.includes(t)); word = won ? cheer() : pickOne(fresh); found.push(word); if (k === "shale") bury(X(mid(p)), FINDS.find(f => f[0] === word)[1]);
         if (over && !won) ending = pickOne([`It was ${oil + 1}. The pigeon knew.`, `It was ${oil + 1}. Your friend said ${oil + 1}.`, "Actually, there was never any oil…"]); if (!over) { maybe = maybe.filter(m => !spent.includes(m - 1)); nextClue(p + 1); }
         bands.append(add("rect", { x: -half + edge - STEP / 2 + p * cols * STEP / plots, y: -H, width: cols * STEP / plots, height: 2 * H, fill: TINT[k], stroke: "none", opacity: k === "shale" ? 0.25 : 0.5 })); if (k !== "shale" && !still.matches) gush(X(mid(p)), k);
       };
