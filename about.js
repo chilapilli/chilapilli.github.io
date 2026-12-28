@@ -76,8 +76,8 @@
       on("path", { d: "M-8 -26L6 -12M6 -26L-8 -12", stroke: "#f0c9a4", "stroke-width": 7 });
       const tears = [18, 45].map(x => { const e = on("path", { d: "M0 -7C3 -2 5 0 5 3A5 5 0 0 1 -5 3C-5 0 -3 -2 0 -7Z", fill: "#5ab1ff", "stroke-width": 1.5 }); return { e, x }; });
       const gauge = add("path", { "stroke-width": 9, opacity: 0.25 }), tank = add("path", { "stroke-width": 9 }), fuel = add("text"); fuel.textContent = "fuel";
-      const TANK = 14000; let half = 0, path, km, at, head, been, flown, loop, landed = 0, clock = 0, fall = null, crashed = 0, puff = 0;
-      const depart = () => { at = [...path[0]]; head = Math.atan2(path[6][1] - at[1], path[6][0] - at[0]); been = [[...at]]; flown = loop = 0; fall = null; crashed = 0; };
+      const TANK = 14000; let again = 0, cloudAt = null, chased = false, half = 0, path, km, at, head, been, flown, loop, landed = 0, clock = 0, fall = null, crashed = 0, puff = 0;
+      const depart = () => { at = [...path[0]]; head = Math.atan2(path[6][1] - at[1], path[6][0] - at[0]); been = [[...at]]; flown = loop = 0; fall = null; crashed = 0; chased = false; };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
         const wide = s.half > 420;
         if (half !== s.half) {
@@ -96,7 +96,10 @@
           names.forEach((e, n) => { const c = path[n * 100]; e.setAttribute("text-anchor", n ? "end" : wide ? "start" : "middle"); e.setAttribute("x", n ? Math.max(c[0] - 16, 44 - half) : wide ? c[0] + 18 : clamp(c[0], 74 - half, half - 74)); e.setAttribute("y", c[1] + (n ? 8 : wide ? 24 : 34)); });
           depart(); if (still.matches) { at = [...path[45]]; been = path.slice(0, 46); head = Math.atan2(path[46][1] - at[1], path[46][0] - at[0]); }
         }
-        const k = wide ? 1 : 0.68, c = [s.gx, s.gy], dx = active ? at[0] - c[0] : 1e4, dy = active ? at[1] - c[1] : 0, far = Math.hypot(dx, dy) || 1, near = clamp(1 - far / (190 * k), 0, 1);
+        const k = wide ? 1 : 0.68, thumb = !!s.touch, puffy = thumb ? 1.3 : k;
+        // under a finger the cloud is bigger, floats above the fingertip, and stays where it was left
+        if (active) { const to = thumb ? [s.gx, Math.max(-196, s.gy - 84 * (1 - clamp((s.gy - 80) / 150, 0, 1)))] : [s.gx, s.gy], u = thumb && cloudAt ? 1 - Math.exp(-16 * dt) : 1; cloudAt = cloudAt ? [0, 1].map(i => cloudAt[i] + (to[i] - cloudAt[i]) * u) : to; } else if (!thumb) cloudAt = null;
+        const there = !!cloudAt, c = cloudAt || [0, 0], dx = there ? at[0] - c[0] : 1e4, dy = there ? at[1] - c[1] : 0, far = Math.hypot(dx, dy) || 1, near = clamp(1 - far / (thumb ? 185 : 190 * k), 0, 1); if (near > 0.3) chased = true;
         if (dt && !still.matches) {
           clock += dt;
           for (const p of puffs) p.age += dt;
@@ -113,9 +116,9 @@
             let ux = gx / g + near * (3.4 * dx - 1.6 * turn * dy) / far, uy = gy / g + near * (3.4 * dy + 1.6 * turn * dx) / far;
             const wx = half - 40, wy = 190; ux -= 5 * clamp((Math.abs(at[0]) - wx + 40) / 40, 0, 1.5) * Math.sign(at[0]) * near; uy -= 5 * clamp((Math.abs(at[1]) - wy + 40) / 40, 0, 1.5) * Math.sign(at[1]) * near;
             const off = Math.atan2(Math.sin(Math.atan2(uy, ux) - head), Math.cos(Math.atan2(uy, ux) - head)), most = (2.6 + 9 * near) * dt; head += clamp(off, -most, most);
-            const go = (92 + 230 * near) * k * dt; at[0] = clamp(at[0] + Math.cos(head) * go, -wx, wx); at[1] = clamp(at[1] + Math.sin(head) * go, -wy - 15, wy); flown += go * km * (1 - 0.6 * near);
+            const go = (92 + 230 * near) * k * dt; at[0] = clamp(at[0] + Math.cos(head) * go, -wx, wx); at[1] = clamp(at[1] + Math.sin(head) * go, -wy - 15, wy); flown += go * km * (1 - (thumb ? 0.68 : 0.6) * near);
             if (flown > TANK) { head = Math.atan2(Math.sin(head), Math.cos(head)); if (head < -Math.PI / 2) head += 2 * Math.PI; fall = { v: -60, x: Math.cos(head) * 80 * k }; loop = 0; }
-            if (far < 34 * k && loop <= 0) loop = 1; if (loop > 0) loop -= dt / 0.7;
+            if (far < 34 * puffy && loop <= 0 && clock > again) { loop = 1; again = clock + 2.4; } if (loop > 0) loop -= dt / 0.7;
             const last = been[been.length - 1]; if (Math.hypot(at[0] - last[0], at[1] - last[1]) > 4) been.push([...at]); if (been.length > 900) been.shift();
             if (Math.hypot(at[0] - path[100][0], at[1] - path[100][1]) < 16 * k) { landed = 2.8; at = [...path[100]]; fall = null; }
           }
@@ -123,13 +126,13 @@
         trail.setAttribute("d", line([...been, at]));
         const roll = loop > 0 ? 1 - loop : 0, big = (wide ? 1.15 : 0.85) * (1 + 0.55 * Math.sin(Math.PI * roll));
         plane.setAttribute("transform", `translate(${at[0]} ${at[1]}) rotate(${head / D + 360 * roll}) scale(${big} ${big * (roll ? Math.cos(2 * Math.PI * roll) : 1)})`);
-        const down = crashed > 0, t = 4.5 - crashed, left = clamp(1 - flown / TANK, 0, 1), low = left < 0.25; plane.setAttribute("opacity", down ? 0 : 1); sad.setAttribute("opacity", down ? 1 : 0);
+        const down = crashed > 0, t = 4.5 - crashed, left = clamp(1 - flown / TANK, 0, 1), low = left < 0.15; plane.setAttribute("opacity", down ? 0 : 1); sad.setAttribute("opacity", down ? 1 : 0);
         if (down) { const jolt = Math.exp(-5 * t) * Math.cos(t * 22), sob = 1 + 0.03 * Math.sin(t * 11); sad.setAttribute("transform", `translate(${at[0]} ${at[1] + 8}) rotate(${9 + 12 * jolt}) scale(${1.15 * k * (1 + 0.2 * jolt)} ${1.15 * k * (sob - 0.25 * jolt)})`); lip.setAttribute("d", `M24 19Q${33 + 1.5 * Math.sin(t * 14)} 9 42 19`); tears.forEach((q, n) => { const u = (t * 0.9 + n * 0.5) % 1; q.e.setAttribute("transform", `translate(${q.x} ${4 + 34 * u * u}) scale(${Math.min(1, u * 5)})`); }); }
         puffs.forEach(p => { p.e.setAttribute("opacity", p.age < 1.3 ? 0.75 * (1 - p.age / 1.3) : 0); p.e.setAttribute("cx", p.x + 10 * Math.sin(p.age * 3 + p.x)); p.e.setAttribute("cy", p.y - 48 * p.age); p.e.setAttribute("r", (6 + 17 * p.age) * k); });
         const gl = (wide ? 28 : 14) - half, gw = wide ? 150 : 84, ink = low ? "#ff5b4a" : "#ffd84d"; fuel.setAttribute("x", gl - 4); fuel.setAttribute("y", -194); fuel.setAttribute("style", `stroke:#111;stroke-width:7px;paint-order:stroke;font-size:${wide ? 21 : 18}px`); gauge.setAttribute("d", `M${gl} -178h${gw}`); tank.setAttribute("d", `M${gl} -178h${Math.max(0.1, gw * left)}`); tank.setAttribute("stroke", ink); tank.setAttribute("opacity", low && left && Math.sin(clock * 12) < -0.3 ? 0.3 : 1);
-        storm.setAttribute("opacity", active ? 1 : 0); storm.setAttribute("transform", `translate(${c[0]} ${c[1]}) scale(${k})`); bolt.setAttribute("opacity", near > 0.3 && Math.sin(clock * 26) > -0.2 ? 1 : 0);
+        storm.setAttribute("opacity", there ? 1 : 0); storm.setAttribute("transform", `translate(${c[0]} ${c[1]}) scale(${puffy})`); bolt.setAttribute("opacity", near > 0.3 && Math.sin(clock * 26) > -0.2 ? 1 : 0);
         const trip = v => (Math.round(v / 100) * 100).toLocaleString("en-GB");
-        say.textContent = down ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? flown > 10300 ? `Made it. ${trip(flown - 9640)} km further than planned` : "Landed, right on time" : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : active ? `${trip(flown)} km flown` : "";
+        say.textContent = down ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? flown > 10300 ? `Made it. ${trip(flown - 9640)} km further than planned` : "Landed, right on time" : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : chased && flown > 0.5 * TANK ? "This is your captain. We’re a bit lost" : there ? `${trip(flown)} km flown` : "";
         return !still.matches;
       } };
     },
@@ -302,7 +305,8 @@
     },
 
     /* Tones as pitch curves on the usual five-level scale. The drawn line is compared with every tone and the closest one in each language lights up.
-       The button plays the drawn line as pitch, from 120 Hz at the bottom to 240 Hz at the top. */
+       The button plays the drawn line as pitch, from 120 Hz at the bottom to 240 Hz at the top. It is written out as a small sound file,
+       because phones mute Web Audio when they are on silent. */
     tones(add, box, wake) {
       const SETS = [
         ["Mandarin “ma”", [["媽", "mother", 5, 5], ["麻", "hemp", 3, 5], ["馬", "horse", 2, 1, 4], ["罵", "scold", 5, 1]]],
@@ -322,17 +326,24 @@
         return steps.map(t => { while (i < far.length - 2 && far[i + 1] < t * end) i++; const f = clamp((t * end - far[i]) / (far[i + 1] - far[i] || 1), 0, 1), a = trace[i], b = trace[i + 1]; return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])]; });
       };
       const level = p => 5 - 4 * (p[1] - area[2]) / (area[3] - area[2]), hertz = v => 120 * 2 ** ((clamp(v, 0.6, 5.4) - 1) / 4), LONG = 1;
-      let sound = null, audio;
+      let sound = null, player, url;
       const play = () => {
         if (!area) return;
         if (!touched || trace.length < 2) { const p = DEMO[Math.floor(time / 3) % DEMO.length]; touched = true; trace = range(0, 1, 30).map(u => [area[0] + (area[1] - area[0]) * (0.14 + 0.72 * u), area[3] - (at(p, u) - 1) / 4 * (area[3] - area[2])]); }
-        audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-        if (sound) { try { sound.voice.stop(); } catch { } }
-        const now = audio.currentTime + 0.04, path = follow(range(0, 1, 60)), voice = audio.createOscillator(), loud = audio.createGain();
-        voice.type = "sawtooth"; voice.frequency.setValueCurveAtTime(new Float32Array(path.map(p => hertz(level(p)))), now, LONG);
-        for (const [f, q, g] of [[320, 0.7, 0.5], [760, 5, 1], [1180, 7, 0.6], [2500, 9, 0.25]]) { const band = audio.createBiquadFilter(), much = audio.createGain(); band.type = f < 400 ? "lowpass" : "bandpass"; band.frequency.value = f; band.Q.value = q; much.gain.value = g; voice.connect(band).connect(much).connect(loud); }      // roughly an "ah"
-        loud.gain.setValueAtTime(0, now); loud.gain.linearRampToValueAtTime(0.3, now + 0.05); loud.gain.setValueAtTime(0.3, now + LONG - 0.12); loud.gain.linearRampToValueAtTime(0, now + LONG); loud.connect(audio.destination);
-        voice.start(now); voice.stop(now + LONG + 0.02); sound = { voice, path, t: 0 }; wake();
+        const path = follow(range(0, 1, 60)), RATE = 22050, count = RATE * LONG, wave = new Float32Array(count), pitch = path.map(p => hertz(level(p)));
+        const loud = range(0, 4000, 400).map(f => 0.25 + 1.3 * Math.exp(-(((f - 760) / 200) ** 2)) + 0.9 * Math.exp(-(((f - 1180) / 200) ** 2)) + 0.4 * Math.exp(-(((f - 2500) / 300) ** 2)));      // roughly an "ah"
+        let turn = 0, top = 0;
+        for (let i = 0; i < count; i++) {
+          const u = i / count * 60, j = Math.floor(u), f = pitch[j] + (pitch[j + 1] - pitch[j]) * (u - j); turn += 2 * Math.PI * f / RATE;
+          let v = 0; for (let n = 1; n * f < 3900; n++) v += Math.sin(n * turn) / n * loud[Math.round(n * f / 10)];
+          wave[i] = v * Math.min(1, i / RATE / 0.05, (count - i) / RATE / 0.12); top = Math.max(top, Math.abs(wave[i]));
+        }
+        const file = new DataView(new ArrayBuffer(44 + 2 * count)), put4 = (at, t) => [...t].forEach((c, i) => file.setUint8(at + i, c.charCodeAt(0)));
+        put4(0, "RIFF"); file.setUint32(4, 36 + 2 * count, true); put4(8, "WAVEfmt "); file.setUint32(16, 16, true); file.setUint16(20, 1, true); file.setUint16(22, 1, true); file.setUint32(24, RATE, true); file.setUint32(28, 2 * RATE, true); file.setUint16(32, 2, true); file.setUint16(34, 16, true); put4(36, "data"); file.setUint32(40, 2 * count, true);
+        wave.forEach((v, i) => file.setInt16(44 + 2 * i, 29000 * v / top, true));
+        try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { }
+        player ||= new Audio(); player.pause(); if (url) URL.revokeObjectURL(url); player.src = url = URL.createObjectURL(new Blob([file], { type: "audio/wav" })); player.play().catch(() => { });
+        sound = { path, t: 0 }; wake();
       };
       box.querySelector("button").addEventListener("click", play);
       const best = cells => {       // the closest tone, judged on both pitch and shape
@@ -677,13 +688,13 @@
       const cellsOurs = add("path", { fill: "#2f8a55", "fill-opacity": 0.5, stroke: "none" }), has = add("path", { fill: "#fff", "fill-opacity": 0.3, stroke: "none" }), cells = add("path", { "stroke-width": 1.2, opacity: 0.5 });
       const pitch = add("path", { "stroke-width": 2.6 }), net = add("path", { "stroke-width": 5 }), aimLine = add("path", { "stroke-width": 3, "stroke-dasharray": "2 9" });
       const solid = add("path", { "stroke-width": 21 }), rings = add("path", { "stroke-width": 21 }), holes = add("path", { "stroke-width": 14, class: "hollow" }), glow = add("path", { "stroke-width": 5 }), secs = add("text", { "text-anchor": "middle" }), ball = add("circle", { r: 7.5, fill: "#ffd84d", stroke: "#111", "stroke-width": 3 });
-      const OVER = "stroke:#111;stroke-width:10px;paint-order:stroke;", say = add("text", { "text-anchor": "middle", style: OVER + "font-size:34px" }), tally = add("text", { style: OVER + "font-size:24px" }), press = presses(ball);
+      const OVER = "stroke:#111;stroke-width:10px;paint-order:stroke;", red = add("rect", { fill: "#ff2416", stroke: "none", opacity: 0 }), say = add("text", { "text-anchor": "middle", style: OVER + "font-size:34px" }), tally = add("text", { style: OVER + "font-size:24px" }), press = presses(ball);
       const TEAM = [[-0.95, 0], [-0.62, -0.7], [-0.68, -0.24], [-0.68, 0.26], [-0.6, 0.72], [-0.3, -0.42], [-0.38, 0.04], [-0.28, 0.5], [0.2, -0.66], [0.3, 0.08], [0.16, 0.7]], FEW = [0, 1, 4, 6, 8, 10], h = 205, r = random(3);
       let half = 0, w, n, base, men, b, time = 0, goals = 0, passes = 0, word = "", hold = 0, idle = 0, hands = 0, was = false;
       const to = (m, x, y, v, dt) => { const dx = x - m[0], dy = y - m[1], d = Math.hypot(dx, dy); if (d > 0.5) { const go = Math.min(d, v * dt); m[0] += dx / d * go; m[1] += dy / d * go; } };
       const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), closest = (p, a, z) => { let k = a; for (let i = a; i < z; i++) if (gap(men[i], p) < gap(men[k], p)) k = i; return k; };
       const limit = () => Math.max(1.8, 4 - 0.3 * goals), kick = () => { men = base.map((p, i) => [p[0] * w * (i < n ? 1 : 0.94) + (i < n ? 0 : 0.05 * w), p[1] * h]); b = { at: [...men[n > 6 ? 6 : 3]], who: n > 6 ? 6 : 3 }; passes = 0; idle = 1.2; hold = 0; b.clock = b.most = 5; };
-      const over = text => { word = text; hold = 1.5; b.dead = true; };
+      let bad = false; const over = (text, lost = false) => { word = text; bad = lost; hold = 1.5; b.dead = true; };
       const send = (p, shot) => { const from = [...b.at], d = gap(from, p); b = { at: from, from, to: p, t: 0, long: Math.max(0.18, d / (shot ? 620 : 430)), shot, by: b.who }; };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
         if (half !== s.half) { half = s.half; w = Math.min(half - 18, 430); const team = half > 420 ? TEAM : FEW.map(i => TEAM[i]); n = team.length; base = [...team, ...team.map(([a, c]) => [-a, -c * 0.9])]; press.length = 0; word = ""; kick(); }
@@ -704,7 +715,7 @@
           if (b.who !== undefined) {
             b.at = [men[b.who][0] + 9, men[b.who][1] + 5];
             if (!hold) {
-if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the nearest defender runs just fast enough to arrive at zero
+              if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!", true); }      // the nearest defender runs just fast enough to arrive at zero
               idle -= dt; if (!playing && idle <= 0) {          // the machine's turn: the most forward safe pass, or a shot
                 idle = 0.9 + 0.5 * r(); const me = men[b.who];
                 if (me[0] > w * 0.42) send([w + 6, me[1] > 0 ? -mouth + 6 : mouth - 6], true);
@@ -714,8 +725,8 @@ if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the 
           } else if (b.to && !b.dead) {
             b.t = Math.min(1, b.t + dt / b.long); b.at = [b.from[0] + (b.to[0] - b.from[0]) * b.t, b.from[1] + (b.to[1] - b.from[1]) * b.t];
             if (b.t === 1) {
-              if (b.shot) { if (Math.abs(men[n][1] - b.to[1]) < 16) over("saved!"); else { if (playing) goals++; over(`GOAL! ${passes} pass${passes === 1 ? "" : "es"}`); } }
-              else { const k = closest(b.to, 0, 2 * n); if (k < n) { if (k !== b.by) passes++; b = { at: b.at, who: k }; b.clock = b.most = limit(); idle = 0.8; } else over("their zone, their ball"); }
+              if (b.shot) { if (Math.abs(men[n][1] - b.to[1]) < 16) over("saved!", true); else { if (playing) goals++; over(`GOAL! ${passes} pass${passes === 1 ? "" : "es"}`); } }
+              else { const k = closest(b.to, 0, 2 * n); if (k < n) { if (k !== b.by) passes++; b = { at: b.at, who: k }; b.clock = b.most = limit(); idle = 0.8; } else over("their zone, their ball", true); }
             }
           }
         }
@@ -742,7 +753,8 @@ if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the 
         glow.setAttribute("stroke", f ? hue : "#ffd84d"); glow.setAttribute("opacity", b.who === undefined ? 0 : 1); glow.setAttribute("d", line(range(0, f || 1, 40).map(u => [own[0] + 19 * Math.sin(2 * Math.PI * u), own[1] - 19 * Math.cos(2 * Math.PI * u)])));
         secs.textContent = f ? `${Math.max(0, b.clock).toFixed(1)}s` : ""; secs.setAttribute("x", clamp(own[0], 26 - w, w - 26)); secs.setAttribute("y", own[1] + (own[1] < -h + 62 ? 46 : -28)); secs.setAttribute("style", OVER + `font-size:${size < 1 ? 21 : 25}px;fill:${hue}`); ball.setAttribute("cx", b.at[0]); ball.setAttribute("cy", b.at[1]);
         const lift = b.to && !b.dead ? Math.sin(Math.PI * b.t) : 0; ball.setAttribute("r", 7.5 + 4 * lift);
-        say.textContent = word || (active && !goals && !passes && b.who !== undefined ? "click a green zone to pass" : ""); say.setAttribute("y", word ? 12 : -h + 40); say.setAttribute("style", OVER + `font-size:${(word ? 38 : 24) * (size < 1 ? 0.75 : 1)}px`);
+        say.textContent = word || (active && !goals && !passes && b.who !== undefined ? "click a green zone to pass" : ""); say.setAttribute("y", word ? 12 : -h + 40); say.setAttribute("style", OVER + `font-size:${(word ? word.length < 9 && bad ? 56 : 38 : 24) * (size < 1 ? 0.75 : 1)}px;fill:${word && bad ? "#ff4b3e" : "#fff"}`);
+        for (const [k, v] of Object.entries({ x: -half, y: -H, width: 2 * half, height: 2 * H, opacity: word && bad && playing && hold ? still.matches ? 0.25 : 0.12 + 0.4 * Math.max(0, Math.sin((1.5 - hold) * 4 * Math.PI)) : 0 })) red.setAttribute(k, v);      // two flashes a second, slow enough to be safe
         tally.textContent = goals ? `Goals ${goals}` : ""; tally.setAttribute("x", 12 - w); tally.setAttribute("y", h - 12);
         return !still.matches || hands > 0;
       } };
@@ -894,25 +906,26 @@ if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the 
     },
 
     /* Newton's law of cooling, T = 20 + 73 exp(-kt), with k chosen so that the curve goes through the cursor.
-       Next to it a pour-over drips into a jug, which steams more the hotter the coffee is.
-       Nobody stops pouring, so the jug overflows and the coffee runs down the page. */
+       On a shelf at the top right a pour-over drips into a jug, which steams more the hotter the coffee is.
+       Nobody stops pouring, so the jug overflows and the coffee runs down the page. Pull the curve up into it and it gets knocked off. */
     coffee(add) {
       const ROOM = 20, START = 93, END = 40;
       const band = add("rect", { class: "tint" }), axis = add("path", { "stroke-width": 1.6 }), room = add("path", { "stroke-dasharray": "2 9" });
       const curve = add("path", { "stroke-width": 5 }), dot = add("path", { "stroke-width": 22 }), read = add("text"), drink = add("text", { "text-anchor": "middle", style: "font-size:19px" });
       const hot = add("text", { style: "font-size:19px;font-weight:400" }), cold = add("text", { "text-anchor": "end", style: "font-size:19px;font-weight:400" });
       hot.textContent = "93°C"; cold.textContent = "room temperature";
-      const set = add("g"), on = (tag, attrs) => { const e = add(tag, attrs); set.append(e); return e; };
+      const shelf = add("path", { "stroke-width": 5 }), set = add("g"), on = (tag, attrs) => { const e = add(tag, attrs); set.append(e); return e; };
       const FLOOR = 178, LIP = 14, wall = v => 34 + 40 * Math.min(1, (v - LIP) / 95);
       const BROWN = "#8f5a34", coffee = on("path", { stroke: "none", fill: BROWN }), slurry = on("path", { stroke: "none", fill: "#6d4327" }), stream = on("path", { "stroke-width": 3.4 }), steam = on("path", { "stroke-width": 3 });
       on("path", { "stroke-width": 3.4, d: line([...range(LIP, FLOOR, 30).map(v => [-wall(v), v]), ...range(FLOOR, LIP, 30).map(v => [wall(v), v])]) + "M66 74C108 62 112 146 74 146" });
       on("path", { "stroke-width": 3.4, d: "M-72 -112L-17 -6H17L72 -112ZM-56 0H56M70 -94C100 -100 98 -58 52 -62" }); on("path", { "stroke-width": 1.6, opacity: 0.6, d: "M-44 -108L-10 -14M-15 -108L-3 -14M15 -108L3 -14M44 -108L10 -14" });
       const spout = on("path", { "stroke-width": 9, d: "M0 -186C-4 -204 -22 -206 -38 -196S-66 -176 -90 -178" }), beads = range(0, 3, 3).map(() => on("path", { stroke: "none", fill: "#b87a4c", d: "M0 -9C5 -2 6 1 6 4A6 6 0 0 1 -6 4C-6 1 -5 -2 0 -9Z" })), splash = on("path", { "stroke-width": 2.4 });
-      let clock = 0, full = 0.3, spill = null, emptying = false;
-      const pourOut = (tx, ty, size, each) => {
+      const drips = range(0, 17, 17).map(() => ({ e: add("circle", { fill: BROWN, stroke: "none", opacity: 0 }), age: 9 }));
+      let clock = 0, full = 0.3, spill = null, emptying = false, body = null, arrive = 1, jug, lastY;
+      const pourOut = (tx, ty, size, each, floor) => {      // floor: where a fallen jug lies, instead of a full one standing at tx, ty
         const svg = coffee.ownerSVGElement, { over, k, wide, tall, at, stale } = pageLayer(svg), r = random(Math.floor(clock * 1000)), state = { on: true };
         const runs = [-1, 1].flatMap(side => range(1, each, each - 1).map(n => {
-          const pts = [...range(LIP, FLOOR, 12).map(v => [side * (wall(v) + 3), v]), [side * (84 + n * 4), FLOOR + 3 + n]].map(([u, v]) => at(tx + u * size, ty + v * size));
+          const pts = floor ? [at(floor[0] + side * 4, floor[1]), at(floor[0] + side * (16 + 14 * n), floor[1] + 2)] : [...range(LIP, FLOOR, 12).map(v => [side * (wall(v) + 3), v]), [side * (84 + n * 4), FLOOR + 3 + n]].map(([u, v]) => at(tx + u * size, ty + v * size));
           const [x0, y0] = pts[pts.length - 1], out = side * ((n - 1) * 46 + 14 * r()) * k * size, a = 5 + 8 * r(), b = r() * 6, c = 0.011 + 0.008 * r(), lean = (r() - 0.5) * 0.12;
           for (let u = 0.25; u <= 1; u += 0.25) pts.push([x0 + out * u, y0 + 2 * u]);
           for (let y = y0 + 12; y < tall + 8; y += 9) { const d = y - y0; pts.push([clamp(x0 + out + (a * (Math.sin(d * c + b) - Math.sin(b)) + 4 * Math.sin(d * 0.05 + b) - 4 * Math.sin(b)) * Math.min(1, d / 60) + d * lean, 10, wide - 10), y]); }
@@ -920,7 +933,7 @@ if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the 
           const flow = [draw(BROWN, width, 1), draw("#d9a273", width * 0.2, 0.7)], long = flow[0].getTotalLength(), drop = document.createElementNS(NS, "ellipse"), pool = document.createElementNS(NS, "ellipse");
           for (const e of [pool, drop]) { e.setAttribute("style", `fill:${BROWN};stroke:none`); over.append(e); }
           flow.forEach(e => e.setAttribute("stroke-dasharray", `${long} ${long + 50}`));
-          return { flow, long, drop, pool, width, go: 0, wait: (n - 1) * 1.3 + r() * 0.8, speed: 150 + 90 * r(), beat: r() * 6, end: pts[pts.length - 1][0], sat: 0 };
+          return { flow, long, drop, pool, width, go: 0, wait: floor ? (n - 1) * 0.25 : (n - 1) * 1.3 + r() * 0.8, speed: 150 + 90 * r(), beat: r() * 6, end: pts[pts.length - 1][0], sat: 0 };
         }));
         let before = performance.now(), age = 0, done = 0, fade = 0;
         const run = t => {
@@ -942,7 +955,8 @@ if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the 
       };
       const brew = (dt, T, tx, ty, size, each) => {
         clock += dt;
-        if (emptying) { full = Math.max(0, full - dt / 1.2); if (!full) emptying = false; }
+        if (body) { if (body.rest) full = Math.max(0, full - dt / 0.8); }
+        else if (emptying) { full = Math.max(0, full - dt / 1.2); if (!full) emptying = false; }
         else if (spill) { if (!spill.on) { spill = null; emptying = true; } }
         else { full = Math.min(1, full + dt / 15); if (full >= 1) spill = pourOut(tx, ty, size, each); }
         const level = FLOOR - 4 - full * (FLOOR - 4 - LIP), sway = 26 * Math.sin(clock * 1.5), top = -82, w = 17 + 55 * (-6 - top) / 106;
@@ -955,23 +969,33 @@ if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the 
         steam.setAttribute("opacity", 0.15 + 0.75 * hot); steam.setAttribute("d", [-52, 0, 52].map((c, i) => { const base = i === 1 ? -120 : -128, tall = 8 + 46 * hot; return line(range(0, 1, 14).map(u => [c + 9 * u * Math.sin(u * 6 - clock * 2.6 + i * 2), base - tall * u])); }).join(""));
       };
       const Y = T => 172 - (T - ROOM) / (START - ROOM) * 340;
-      const plot = s => s.half > 420 ? [-s.half + 370, s.half - 125] : [-s.half + 152, s.half - 16];
+      const plot = s => s.half > 420 ? [-s.half + 125, s.half - 125] : [-s.half + 18, s.half - 16], SHELF = 6, SIZE = 0.44;
       return { home: s => { const [a, b] = plot(s); return [a + 0.32 * (b - a), Y(58)]; }, draw(s, x, y, dt) {
         const roomy = s.half > 420, [from, to] = plot(s), w = to - from, X = t => from + t / END * w;
         const T = clamp(ROOM + (172 - y) / 340 * (START - ROOM), 23, 91), t = clamp((x - from) / w * END, 1, END - 0.5);
-        const jug = roomy ? [-s.half + 232, 14, 1, 3] : [-s.half + 72, 8, 0.78, 2];
-        set.setAttribute("transform", `translate(${jug[0]} ${jug[1]}) scale(${jug[2]})`); brew(still.matches ? 0 : dt, T, ...jug);
         const k = -Math.log((T - ROOM) / (START - ROOM)) / t, when = T => -Math.log((T - ROOM) / (START - ROOM)) / k;
         const a = Math.min(when(65), END), b = Math.min(when(50), END);
         band.setAttribute("x", X(a)); band.setAttribute("y", Y(START)); band.setAttribute("width", Math.max(0, X(b) - X(a))); band.setAttribute("height", Y(ROOM) - Y(START));
+        // the pour-over on its shelf, until the curve gets it
+        const jx = to - (roomy ? 74 : 50), high = u => Y(ROOM + (START - ROOM) * Math.exp(-k * Math.max(0, u - from) / w * END)), top = high(jx - 36), step = still.matches ? 0 : dt, pull = lastY === undefined || !dt ? 0 : (lastY - top) / dt; lastY = top; jug = [jx, SHELF - FLOOR * SIZE, SIZE, 2];
+        shelf.setAttribute("d", `M${jx - 48} ${SHELF + 3}H${jx + 48}`);
+        if (!body) { arrive = Math.min(1, arrive + step / 0.5); if (arrive === 1 && top < SHELF && step) { if (spill) { spill = null; emptying = false; full = Math.max(full, 0.6); } full = Math.max(full, 0.5); body = { x: jx, y: jug[1], vx: -70 - 60 * Math.random(), vy: -clamp(0.35 * pull, 130, 330), a: 0, va: -3.2 - 1.5 * Math.random(), rest: 0 }; } }
+        else if (!body.rest) {
+          body.vy += 900 * step; body.x += body.vx * step; body.y += body.vy * step; body.a += body.va * step; body.x = Math.max(from + 60, body.x);
+          const d = drips.reduce((p, q) => p.age > q.age ? p : q); if (d.age > 0.6) Object.assign(d, { age: 0, x: body.x + 30 * Math.sin(body.a), y: body.y - 30 * Math.cos(body.a), vx: body.vx + 160 * (Math.random() - 0.5), vy: body.vy * 0.5 - 90 * Math.random() });
+          if (body.y > 164 && body.vy > 0) { body.y = 164; if (body.vy > 260) { body.vy *= -0.28; body.vx *= 0.5; body.va *= 0.4; } else { body.rest = 0.01; body.flat = -Math.PI / 2 + 2 * Math.PI * Math.round((body.a + Math.PI / 2) / (2 * Math.PI)); spill = pourOut(0, 0, SIZE, 4, [body.x - 34, 200]); drips.forEach(d => Object.assign(d, { age: 0.1 * Math.random(), x: body.x - 40, y: 190, vx: 420 * (Math.random() - 0.6), vy: -120 - 240 * Math.random() })); } }
+        } else { body.rest += step; body.a += (body.flat - body.a) * (1 - Math.exp(-14 * step)); if (spill && !spill.on) spill = null; if (!spill && body.rest > 1.5 && top > SHELF + 14) { body = null; full = 0.3; arrive = 0; } }
+        for (const d of drips) { d.age += step; d.vy += 900 * step; d.x += d.vx * step; d.y += d.vy * step; d.e.setAttribute("opacity", d.age < 0.9 ? 1 : 0); if (d.age < 0.9) { d.e.setAttribute("cx", d.x); d.e.setAttribute("cy", d.y); d.e.setAttribute("r", 5.5 - 3 * d.age); } }
+        const drop = 1 - (1 - arrive) ** 2; set.setAttribute("opacity", body ? clamp((body.rest ? 5 - body.rest : 5), 0, 1) : arrive); set.setAttribute("transform", body ? `translate(${body.x} ${body.y}) rotate(${body.a * 57.2958}) scale(${SIZE})` : `translate(${jug[0]} ${jug[1] - 60 * (1 - drop)}) scale(${SIZE})`);
+        brew(step, T, ...jug); for (const e of [stream, spout, steam, splash, ...beads]) e.setAttribute("visibility", body ? "hidden" : "visible");
         drink.textContent = X(b) - X(a) > 100 ? "drink it now" : ""; drink.setAttribute("x", (X(a) + X(b)) / 2); drink.setAttribute("y", Y(START) + 26);
         axis.setAttribute("d", line([[X(0), Y(START)], [X(0), 200], [X(END), 200]]) + range(0, END, 8).map(t => line([[X(t), 200], [X(t), 208]])).join(""));
         room.setAttribute("d", line([[X(0), Y(ROOM)], [X(END), Y(ROOM)]]));
         curve.setAttribute("d", line(range(0, END, 160).map(t => [X(t), Y(ROOM + (START - ROOM) * Math.exp(-k * t))])));
         dot.setAttribute("d", dots([[X(t), Y(T)]]));
         const left = X(t) > s.half - 290;
-        read.textContent = `${Math.round(T)}°C after ${Math.round(t)} min`;
-        read.setAttribute("text-anchor", left ? "end" : "start"); read.setAttribute("x", left ? Math.max(X(t) - 20, from + 236) : X(t) + 20); read.setAttribute("y", Math.max(-150, Y(T) + (left ? 40 : -18)));
+        read.textContent = `${Math.round(T)}°C${roomy ? " after" : ","} ${Math.round(t)} min`;
+        read.setAttribute("text-anchor", left ? "end" : "start"); read.setAttribute("x", left ? Math.max(X(t) - 20, from + (roomy ? 236 : 150)) : X(t) + 20); read.setAttribute("y", Math.max(-150, Y(T) + (left ? 40 : -18)));
         hot.setAttribute("x", X(0) + 8); hot.setAttribute("y", Y(START) - 12);
         cold.setAttribute("x", X(END)); cold.setAttribute("y", Y(ROOM) + 21);
         return !still.matches;
@@ -1002,7 +1026,7 @@ if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the 
     const move = e => {
       const r = svg.getBoundingClientRect();
       s.gx = gx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1) * s.half; s.gy = gy = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1) * H;
-      active = true; wake();
+      active = true; s.touch = e.pointerType === "touch"; wake();
     };
     const leave = () => { [gx, gy] = g.home(s); active = false; wake(); };
     svg.addEventListener("pointerdown", move); svg.addEventListener("pointermove", move);
