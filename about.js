@@ -73,39 +73,102 @@
       } };
     },
 
-    /* A pursuit curve: the dog always runs straight at the treat, wherever it is right now. */
-    dog(add) {
-      const SPEED = 235, sight = add("path", { "stroke-width": 2.4, "stroke-dasharray": "1 9", opacity: 0.8 }), trail = add("path", { "stroke-width": 4 });
-      const treat = add("path", { class: "ball", d: "M-13 -5A8 8 0 1 0 -23 -1A8 8 0 1 0 -13 7L13 7A8 8 0 1 0 23 3A8 8 0 1 0 13 -5Z" }), dog = add("g");
-      const on = (tag, attrs) => { const e = add(tag, attrs); dog.append(e); return e; }, TAN = "#bd8156", INK = "#111", none = { stroke: "none" };
-      on("path", { ...none, fill: TAN, d: "M-36 -44C-54 -58 -82 -58 -97 -42C-104 -33 -98 -24 -89 -20C-80 -15 -76 -4 -66 -2C-58 0 -50 -2 -44 -6Z" }); on("path", { ...none, fill: "#8a5638", d: "M-48 -38C-60 -47 -78 -46 -86 -37C-88 -31 -80 -27 -76 -21C-71 -13 -64 -10 -50 -14Z" });
-      on("path", { ...none, fill: TAN, d: "M36 -46C50 -62 72 -74 88 -70C95 -56 82 -22 46 -8Z" }); on("path", { ...none, fill: "#8a5638", d: "M47 -41C57 -53 71 -61 80 -59C82 -47 70 -28 50 -19Z" });
-      on("path", { ...none, fill: TAN, d: "M-52 -14C-55 -52 -30 -72 0 -72C30 -72 55 -52 52 -14C51 8 40 18 29 27C22 40 11 45 0 45C-11 45 -22 40 -29 27C-40 18 -51 8 -52 -14Z" });
-      on("path", { ...none, fill: "#fff", d: "M-10 -71C-4 -72 4 -72 10 -71C8 -52 5 -34 3 -18C10 -8 32 2 29 25C22 40 11 45 0 45C-11 45 -22 40 -29 25C-32 2 -10 -8 -3 -18C-5 -34 -8 -52 -10 -71Z" });
-      for (const x of [-1, 1]) on("path", { stroke: "#fff", "stroke-width": 5, opacity: 0.75, d: `M${x * 16} -31Q${x * 28} -39 ${x * 41} -29` });
-      const eyes = [-28, 28].map(x => { on("circle", { ...none, fill: "#5d3621", r: 18.5, cx: x, cy: -8 }); on("circle", { ...none, fill: "#fff", r: 16.5, cx: x, cy: -8 }); return [x, on("circle", { ...none, fill: INK, r: 13.4 }), on("circle", { ...none, fill: "#fff", r: 3.8 })]; });
-      const tongue = on("path", { fill: "#e0566a", stroke: INK, "stroke-width": 1.6 });
-      on("path", { ...none, fill: INK, d: "M-11 11C-11 5 11 5 11 11C11 18 4 22 0 22C-4 22 -11 18 -11 11Z" }); on("path", { stroke: INK, "stroke-width": 2.4, d: "M0 21V28M-16 31Q-7 37 0 28Q7 37 16 31" });
-      dog.after(treat);
-      let at, track, turn = 2.2, half = 0;
-      const step = (g, dt) => {
-        const dx = g[0] - at[0], dy = g[1] - at[1], d = Math.hypot(dx, dy), stop = half > 420 ? 132 : 92, go = Math.min(Math.max(0, d - stop), SPEED * dt * clamp((d - stop) / 40, 0, 1));
-        if (d > 0.01) at = [at[0] + dx / d * go, at[1] + dy / d * go];
-        if (go > 0.05) track.push([...at]); if (track.length > 330) track.shift();
-        return go;
+    /* Pursuit curves: both dogs always run straight at the treat, wherever it is right now. */
+    dogs(add) {
+      const INK = "#17110f", treat = add("path", { class: "ball", d: "M-13 -5A8 8 0 1 0 -23 -1A8 8 0 1 0 -13 7L13 7A8 8 0 1 0 23 3A8 8 0 1 0 13 -5Z" });
+      const pup = (speed, paint) => {
+        const trail = add("path", { "stroke-width": 3.4, opacity: 0.85 }), body = add("g"), head = add("g");
+        const into = g => (d, fill, more = {}) => { const e = add(d[0] === "M" ? "path" : "circle", { stroke: "none", fill, ...more }); if (d[0] === "M") e.setAttribute("d", d); g.append(e); return e; };
+        const pen = g => (d, stroke, width, more = {}) => into(g)(d, "none", { stroke, "stroke-width": width, ...more });
+        const moves = paint(into(body), into(head), pen(head), pen(body));
+        body.append(head);      // the head goes on last, in front of the chest
+        return { speed, trail, body, head, track: [], at: [0, 0], hop: 0, ...moves };
       };
-      const idle = () => [Math.cos(turn) * Math.min(half * 0.6, 430), Math.sin(turn) * 150 - 8];
+      const eye = (fill, pen, x, y, r, rim, iris, dark) => {
+        fill("o", rim, { cx: x, cy: y, r: r + 3 }); fill("o", "#f3ece6", { cx: x, cy: y, r });
+        const parts = [[0, fill("o", iris, { r: r * 0.83 })], [0, fill("o", INK, { r: r * dark })], [-1, fill("o", "#fff", { r: r * 0.22 })], [1, fill("o", "#fff", { r: r * 0.1, opacity: 0.7 })]];
+        return (dx, dy) => parts.forEach(([k, e]) => { e.setAttribute("cx", x + dx * r * 0.24 + k * r * 0.3); e.setAttribute("cy", y + dy * r * 0.24 + k * r * 0.32); });
+      };
+
+      /* Tan and white, one ear flopped out sideways, a white stripe, a frown and a bit of tongue. */
+      const cream = pup(235, (b, h, line_, bline) => {
+        const TAN = "#c08a5e", DEEP = "#8f5b3b", WHITE = "#faf5ee", SHADE = "#e4d8cb", RED = "#b32f42";
+        b("M34 62C62 60 72 84 66 112C64 122 44 124 34 118Z", TAN); b("M60 104C80 104 92 92 92 78C100 92 92 116 62 118Z", WHITE);
+        b("M-31 26C-46 50 -46 86 -36 112L38 112C48 86 46 50 31 26Z", WHITE);
+        b("M-39 52C-46 74 -44 94 -38 106C-14 114 16 114 40 106C46 94 46 74 40 52C22 76 -20 76 -39 52Z", RED); bline("M-39 52C-20 76 22 76 40 52M-38 106C-14 114 16 114 40 106", INK, 3.4);
+        b("M-31 104C-33 120 -33 130 -34 136C-34 144 -8 144 -9 136L-7 108Z", WHITE); b("M9 108L11 136C10 144 36 144 36 136C35 130 35 120 33 104Z", WHITE);
+        bline("M-26 134V140M-18 134V140M19 134V140M27 134V140", "#8d7c70", 1.8); b("M-20 30C-12 48 12 48 20 30L14 58C6 66 -6 66 -14 58Z", SHADE, { opacity: 0.6 });
+        h("M-36 -45C-52 -56 -80 -58 -96 -46C-106 -38 -100 -26 -90 -21C-80 -16 -76 -5 -66 -2C-58 1 -50 -3 -44 -8Z", TAN); h("M-46 -39C-60 -48 -80 -48 -89 -40C-90 -33 -81 -29 -76 -22C-70 -13 -62 -11 -50 -16Z", "#c99a86"); h("M-46 -39C-56 -42 -60 -32 -66 -22C-60 -14 -56 -13 -50 -16Z", DEEP, { opacity: 0.7 });
+        h("M34 -48C46 -68 66 -86 82 -86C92 -72 82 -28 47 -8Z", TAN); h("M45 -43C54 -58 66 -72 76 -74C80 -60 70 -32 51 -20Z", "#d3a593"); h("M45 -43C52 -44 56 -36 58 -26L51 -20Z", DEEP, { opacity: 0.7 });
+        h("M-53 -16C-57 -54 -32 -74 0 -74C32 -74 57 -54 53 -16C53 4 44 16 32 26C26 40 13 46 0 46C-13 46 -26 40 -32 26C-44 16 -53 4 -53 -16Z", TAN);
+        h("M-50 2C-40 14 -34 14 -30 24C-24 40 -12 46 0 46C12 46 24 40 30 24C34 14 40 14 50 2C46 14 40 20 33 27C27 42 13 47 0 47C-13 47 -27 42 -33 27C-40 20 -46 14 -50 2Z", WHITE);
+        h("M-9 -73C-3 -75 6 -75 12 -73C11 -58 7 -42 2 -26C0 -24 -1 -24 -2 -26C-4 -42 -8 -58 -9 -73Z", WHITE);
+        h("M-46 -23C-42 -36 -26 -37 -13 -27C-22 -29 -34 -28 -46 -23Z", "#efdccb"); h("M46 -23C42 -36 26 -37 13 -27C22 -29 34 -28 46 -23Z", "#efdccb");
+        h("M-29 26C-33 10 -17 0 0 0C17 0 33 10 29 26C25 40 12 45 0 45C-12 45 -25 40 -29 26Z", WHITE); h("M-13 4C-8 -6 8 -6 13 4C9 9 -9 9 -13 4Z", "#cfae98");
+        line_("M-9 -24C-6 -20 -5 -17 -6 -12M9 -24C6 -20 5 -17 6 -12", DEEP, 2.6);
+        const look = [eye(h, line_, -29, -8, 15.5, "#3a221a", "#2b1a15", 0.62), eye(h, line_, 29, -8, 15.5, "#3a221a", "#2b1a15", 0.62)];
+        h("M-48 -18C-42 -29 -22 -29 -12 -12C-20 -19 -34 -21 -48 -18Z", TAN); h("M48 -18C42 -29 22 -29 12 -12C20 -19 34 -21 48 -18Z", TAN); line_("M-46 -17C-36 -21 -21 -19 -13 -10M46 -17C36 -21 21 -19 13 -10", INK, 2.6);
+        const tongue = h("M0 0", "#dd6076", { stroke: INK, "stroke-width": 1.3 });
+        line_("M-22 35C-18 27 -8 26 0 26C8 26 18 27 22 35M0 19V26", INK, 2.6);
+        h("M-13 10C-14 1 14 1 13 10C12 17 5 21 0 21C-5 21 -12 17 -13 10Z", INK); h("M-7 5C-3 3 3 3 7 5C3 7 -3 7 -7 5Z", "#5d5552");
+        for (const [x, y] of [[-20, 20], [-15, 24], [-23, 26], [20, 20], [15, 24], [23, 26]]) h("o", "#a08c80", { cx: x, cy: y, r: 1.1 });
+        line_("M-22 22L-48 18M-23 27L-47 32M22 22L48 18M23 27L47 32", "#fff", 0.9, { opacity: 0.55 });
+        return { look, lick: L => tongue.setAttribute("d", `M-15 29C-12 27 -8 26 -4 26V${27 + L}A5.6 6 0 0 1 -15 ${27 + L}Z`) };
+      });
+
+      /* Chocolate and tan, tall ears, tan eyebrows and a grey muzzle. */
+      const choc = pup(196, (b, h, line_, bline) => {
+        const COAT = "#5b3b2e", DARK = "#452b22", TAN = "#c98149", GREY = "#cdb4a8", PINK = "#c99c93";
+        b("M34 58C64 56 74 84 66 114C62 124 42 124 32 118Z", DARK); b("M50 110C58 104 68 106 66 114C62 122 52 122 48 118Z", TAN);
+        b("M-32 24C-50 52 -50 86 -40 114L40 114C50 86 50 52 32 24Z", COAT); b("M-25 34C-18 54 -8 62 0 64C8 62 18 54 25 34C12 48 -12 48 -25 34Z", TAN);
+        b("M-41 84C-28 94 -12 96 -5 102C-16 106 -32 104 -40 98Z", TAN); b("M41 84C28 94 12 96 5 102C16 106 32 104 40 98Z", TAN);
+        b("M-33 104C-34 120 -34 128 -36 136C-36 144 -9 144 -10 136L-8 106Z", TAN); b("M8 106L10 136C9 144 36 144 36 136C34 128 34 120 33 104Z", TAN); b("M-33 102L-35 124C-28 120 -26 112 -24 102ZM33 102L35 124C28 120 26 112 24 102Z", COAT);
+        bline("M-28 134V140M-20 134V140M18 134V140M27 134V140", DARK, 1.8);
+        h("M-24 -58C-34 -80 -52 -100 -68 -106C-74 -84 -70 -38 -48 -12Z", COAT); h("M-34 -56C-42 -74 -52 -86 -62 -92C-65 -74 -60 -44 -47 -27Z", PINK); h("M-34 -56C-42 -56 -48 -44 -47 -27L-34 -40Z", DARK, { opacity: 0.75 });
+        h("M30 -54C50 -72 80 -82 100 -78C98 -54 78 -20 48 -4Z", COAT); h("M43 -49C58 -62 76 -69 90 -69C86 -52 70 -30 53 -19Z", PINK); h("M43 -49C52 -46 58 -36 53 -19L42 -34Z", DARK, { opacity: 0.75 });
+        h("M-52 -14C-55 -50 -32 -70 0 -70C32 -70 55 -50 52 -14C52 6 43 18 32 27C26 41 13 47 0 47C-13 47 -26 41 -32 27C-43 18 -52 6 -52 -14Z", COAT);
+        h("M-51 -4C-46 2 -42 12 -40 20C-48 14 -52 4 -51 -4ZM51 -4C46 2 42 12 40 20C48 14 52 4 51 -4Z", TAN);
+        h("M-35 22C-36 8 -18 -4 0 -4C18 -4 36 8 35 22C28 41 13 47 0 47C-13 47 -28 41 -35 22Z", GREY); h("M-15 4C-10 -12 10 -12 15 4C9 9 -9 9 -15 4Z", "#94684f"); h("M-10 38C-5 34 5 34 10 38C6 44 -6 44 -10 38Z", "#8a675a");
+        h("M-32 -30C-30 -42 -16 -42 -13 -30C-13 -24 -20 -23 -24 -26C-28 -28 -32 -26 -32 -30Z", "#e0a56f"); h("M32 -30C30 -42 16 -42 13 -30C13 -24 20 -23 24 -26C28 -28 32 -26 32 -30Z", "#e0a56f");
+        const look = [eye(h, line_, -30, -8, 14.5, "#2c1a14", "#8a6a3f", 0.46), eye(h, line_, 30, -8, 14.5, "#2c1a14", "#8a6a3f", 0.46)];
+        line_("M-46 -14C-40 -23 -23 -24 -15 -13M46 -14C40 -23 23 -24 15 -13", "#2c1a14", 2.6);
+        line_("M-23 35C-16 29 -8 30 0 27C8 30 16 29 23 35M0 20V27", "#38211a", 2.6);
+        h("M-14 9C-15 -1 15 -1 14 9C13 17 5 21 0 21C-5 21 -13 17 -14 9Z", "#6d4238"); h("M-10 11A3 2.4 0 1 0 -4 11A3 2.4 0 1 0 -10 11ZM4 11A3 2.4 0 1 0 10 11A3 2.4 0 1 0 4 11Z", "#2c1713"); h("M-7 3C-3 1 3 1 7 3C3 5 -3 5 -7 3Z", "#a57a6e");
+        line_("M-24 22L-50 16M-25 27L-50 31M24 22L50 16M25 27L50 31", "#fff", 0.9, { opacity: 0.5 });
+        return { look, lick() {} };
+      });
+
+      const pack = [choc, cream]; let turn = 2.2, half = 0, k = 1, crowded = false;
+      const run = (g, dt) => {
+        const aim = [clamp(g[0], -half + 60 * k, half - 60 * k), clamp(g[1], -230 + 104 * k, 224 - 144 * k)];
+        for (const d of pack) {
+          const dx = aim[0] - d.at[0], dy = aim[1] - d.at[1], far = Math.hypot(dx, dy) || 1, stop = 112 * k, go = crowded && far < stop * 1.8 ? 0 : Math.min(Math.max(0, far - stop), d.speed * dt * clamp((far - stop) / 40, 0, 1));
+          d.at[0] += dx / far * go; d.at[1] += dy / far * go; d.hop = go > 0.3 ? d.hop + go / 26 : 0;
+          if (go > 0.05) d.track.push([...d.at]); if (d.track.length > 260) d.track.shift();
+        }
+        const dx = cream.at[0] - choc.at[0], dy = cream.at[1] - choc.at[1], gap = Math.hypot(dx, dy * 0.7), need = 165 * k;      // personal space
+        crowded = gap < need * 1.08;
+        if (gap < need) { const push = Math.min((need - gap) * 0.5, 170 * dt), way = dx < 0 ? -1 : 1; cream.at[0] = clamp(cream.at[0] + way * push, -half + 60 * k, half - 60 * k); choc.at[0] = clamp(choc.at[0] - way * push, -half + 60 * k, half - 60 * k); }
+      };
+      const idle = () => [Math.cos(turn) * Math.min(half * 0.62, 450), Math.sin(turn) * 150 - 10];
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
-        if (half !== s.half) { half = s.half; at = [0, 60]; track = []; turn = 2.2; for (let i = 0; i < 420; i++) { turn += 0.013; step(idle(), 1 / 60); } }
+        if (half !== s.half) {
+          half = s.half; k = half > 420 ? 0.92 : 0.62; turn = 2.2; pack.forEach((d, i) => { d.at = [i ? 60 : -140, 0]; d.track = []; });
+          for (let i = 0; i < 480; i++) { turn += 0.013; run(idle(), 1 / 60); }
+        }
         if (!active && !still.matches) turn += dt * 0.78;
         const g = active ? [s.gx, s.gy] : idle();
-        if (dt && !still.matches) step(g, dt);
-        const k = half > 420 ? 1.05 : 0.72, dx = g[0] - at[0], dy = g[1] - at[1], d = Math.hypot(dx, dy) || 1, look = Math.min(1, d / 60) * 3.6, near = clamp(1 - (d - 135) / 160, 0, 1);
-        trail.setAttribute("d", track.length > 1 ? line(track) : ""); sight.setAttribute("d", line([at, g]));
+        if (dt && !still.matches) run(g, dt);
         treat.setAttribute("transform", `translate(${g[0]} ${g[1]}) rotate(-24)`);
-        dog.setAttribute("transform", `translate(${at[0]} ${at[1]}) rotate(${clamp(dx / 40, -9, 9)}) scale(${k})`);
-        for (const [cx, pupil, glint] of eyes) { const px = cx + dx / d * look, py = -8 + dy / d * look; pupil.setAttribute("cx", px); pupil.setAttribute("cy", py); glint.setAttribute("cx", px - 4); glint.setAttribute("cy", py - 4); }
-        const L = 8 + 9 * near; tongue.setAttribute("d", `M-14 32Q-7 36 -2 31V${31 + L}A6 6 0 0 1 -14 ${31 + L}Z`);
+        for (const d of pack) {
+          const dx = g[0] - d.at[0], dy = g[1] - d.at[1], far = Math.hypot(dx, dy) || 1, m = Math.min(1, far / 60);
+          d.trail.setAttribute("d", d.track.length > 1 ? line(d.track) : "");
+          d.body.setAttribute("transform", `translate(${d.at[0]} ${d.at[1] - Math.abs(Math.sin(d.hop)) * 9 * k}) scale(${k})`);
+          d.head.setAttribute("transform", `rotate(${clamp(dx / 30, -11, 11)} 0 30)`);
+          d.look.forEach(f => f(dx / far * m, dy / far * m)); d.lick(5 + 8 * clamp(1 - (far - 120) / 160, 0, 1));
+        }
+        const front = cream.at[1] >= choc.at[1] ? cream : choc;
+        if (treat.previousSibling !== front.body) treat.before(...pack.map(d => d.trail), front === cream ? choc.body : cream.body, front.body);
         return !still.matches;
       } };
     },
