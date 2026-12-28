@@ -65,13 +65,13 @@ main p+p{margin-top:.7em}
 .amount input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:#fff;border:0;border-radius:0}.amount input::-moz-range-thumb{width:22px;height:22px;background:#fff;border:0;border-radius:0}
 .amount input:focus-visible{outline:3px solid var(--physics);outline-offset:3px}
 [data-graphic=tones] svg{touch-action:none}
-.stage button.play{top:calc(var(--sh) + 8px);bottom:auto;left:auto;right:var(--g);width:auto;height:36px;padding:0 14px;border-width:2px;font:700 17px/1 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.stage button.play{top:calc(var(--sh) - 32px);bottom:auto;left:auto;right:var(--g);width:auto;height:64px;padding:0 28px;background:#fff;color:var(--ink);font:700 26px/1 "Helvetica Neue",Helvetica,Arial,sans-serif}
 footer{display:flex;gap:1.2em}
 @media(max-width:1050px){.list{gap:3px;--step:33px}.stage{--sh:clamp(330px,50vh,540px)}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.boys .head{text-align:right}.girls .head{padding:0}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.stage .list button{width:30px;height:30px;font-size:14px}}
 @media(max-width:800px){.stage{--sh:min(52vh,94vw)}.stage button{top:auto;bottom:16px;width:48px;height:48px}.stage p{min-height:206px;padding-bottom:78px}.next{right:auto;left:calc(var(--g) + 56px)}.count{bottom:30px}h1{font-size:17.2vw}main div{grid-column:1/-1}}
 @media(max-width:800px){.match{padding:10px var(--g) 0;gap:4px}.side{grid-template-rows:16px repeat(4,minmax(0,1fr))}.head{font-size:12px}.person,.girls .person{flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}.girls .person{align-items:flex-start}.girls .head{padding:0}.boys .head{text-align:right}.who{width:auto;font-size:15px;gap:6px}.who i{width:26px;height:26px;font-size:13px;border-width:2px}.list{gap:3px}.stage .match button{font-size:14px}.stage .list button{width:30px;height:30px}.stage .bar button{height:40px;padding:0 9px}.stage .bar .run{min-width:92px}.bar{flex-wrap:wrap;gap:5px 10px}.say{order:-1;width:100%;height:17px;padding:0;font-size:13.5px;line-height:17px;white-space:nowrap}}
-@media(min-width:801px){.stage [data-graphic=tones] p{padding-right:130px}}
-@media(max-width:800px){.stage button.play{top:auto;bottom:var(--g);left:50%;right:auto;height:44px}}
+@media(min-width:801px){.stage [data-graphic=tones] p{padding-right:190px}.stage button.play:hover{background:var(--ink);color:#fff}}
+@media(max-width:800px){.stage button.play{top:auto;bottom:16px;left:calc(var(--g) + 116px);right:auto;height:48px;padding:0 20px;font-size:21px}}
 </style>
 </head>
 <body>
