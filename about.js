@@ -1,4 +1,4 @@
-/* Twelve drawings and games that follow the cursor, and a matching game acted out by little people.
+/* Eleven drawings and games that follow the cursor, and a matching game acted out by little people.
    Drawing units: the height is always 460, the width varies. */
 (() => {
   const NS = "http://www.w3.org/2000/svg", H = 230;
@@ -11,9 +11,9 @@
   const normal = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
   /* Presses on a drawing, in drawing units, queued up for its next frame. */
-  const presses = e => {
+  const presses = (e, on = "pointerdown") => {
     const svg = e.ownerSVGElement, list = [];
-    svg.addEventListener("pointerdown", p => { const q = svg.getBoundingClientRect(); list.push([((p.clientX - q.left) / q.width * 2 - 1) * H * q.width / q.height, ((p.clientY - q.top) / q.height * 2 - 1) * H]); });
+    svg.addEventListener(on, p => { const q = svg.getBoundingClientRect(); list.push([((p.clientX - q.left) / q.width * 2 - 1) * H * q.width / q.height, ((p.clientY - q.top) / q.height * 2 - 1) * H]); });
     return list;
   };
 
@@ -52,7 +52,8 @@
 
   const KINDS = {
     /* A globe seen from far away, with the great circle from Hong Kong to London. The cursor is a storm cloud:
-       the plane follows the route, but steers away from the cloud and loops the loop if it gets caught. */
+       the plane follows the route, but steers away from the cloud and loops the loop if it gets caught.
+       Chase it for too long and the tank runs dry: it falls out of the sky and has a little cry. */
     flight(add) {
       const D = Math.PI / 180, unit = ([a, b]) => [Math.cos(b * D) * Math.cos(a * D), Math.cos(b * D) * Math.sin(a * D), Math.sin(b * D)];
       const p = unit([114.17, 22.3]), q = unit([-0.13, 51.5]), whole = Math.acos(p[0] * q[0] + p[1] * q[1] + p[2] * q[2]);
@@ -67,8 +68,16 @@
       const storm = add("g"), bolt = add("path", { d: "M4 16L-10 38H1L-6 58L16 31H5L13 16Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 2.5 }), cloud = add("path", { d: "M-34 20C-54 20 -54 -6 -36 -8C-36 -30 -8 -36 2 -20C16 -32 38 -20 34 -4C52 -4 52 20 34 20Z", fill: "#aeb4bd", stroke: "#111", "stroke-width": 3 });
       const face = add("path", { d: "M-15 -4L-7 0M15 -4L7 0M-10 5h0M10 5h0M-6 14Q0 9 6 14", stroke: "#111", "stroke-width": 3 }); storm.append(bolt, cloud, face);
       const say = add("text", { "text-anchor": "middle", y: 206, style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:24px" });
-      let half = 0, path, km, at, head, been, flown, loop, landed = 0, clock = 0;
-      const depart = () => { at = [...path[0]]; head = Math.atan2(path[6][1] - at[1], path[6][0] - at[0]); been = [[...at]]; flown = loop = 0; };
+      const smoke = add("g"), puffs = range(0, 11, 11).map(n => { const e = add("circle", { fill: n % 3 ? "#8d9198" : "#c9ccd1", stroke: "none", opacity: 0 }); smoke.append(e); return { e, x: 0, y: 0, age: 9 }; });
+      const sad = add("g", { opacity: 0 }), on = (tag, a) => { const e = add(tag, { stroke: "#111", "stroke-width": 3, ...a }); sad.append(e); return e; };      // the same plane from the side, feeling sorry for itself
+      on("ellipse", { cx: 0, cy: 34, rx: 70, ry: 7, fill: "#000", stroke: "none", opacity: 0.45 }); on("path", { d: "M-50 -8L-68 -42L-48 -40L-26 -14Z", fill: "#c8372d" }); on("path", { d: "M-62 4C-62 -20 -20 -28 14 -26C48 -24 62 -8 60 6C58 24 30 30 0 30C-34 30 -62 22 -62 4Z", fill: "#fff" });
+      on("path", { d: "M-46 -2h0M-30 -5h0M-14 -7h0", stroke: "#5ab1ff", "stroke-width": 9 }); on("path", { d: "M-18 12L-44 40L-26 42L10 14Z", fill: "#d9dde3" });
+      on("circle", { cx: 20, cy: -6, r: 9, fill: "#fff", "stroke-width": 2.5 }); on("circle", { cx: 43, cy: -5, r: 8, fill: "#fff", "stroke-width": 2.5 }); on("path", { d: "M21 -2h0M43 -1h0", "stroke-width": 9 }); on("path", { d: "M8 -16L24 -22M54 -15L41 -21" }); const lip = on("path", { d: "M24 19Q33 9 42 19" });
+      on("path", { d: "M-8 -26L6 -12M6 -26L-8 -12", stroke: "#f0c9a4", "stroke-width": 7 });
+      const tears = [18, 45].map(x => { const e = on("path", { d: "M0 -7C3 -2 5 0 5 3A5 5 0 0 1 -5 3C-5 0 -3 -2 0 -7Z", fill: "#5ab1ff", "stroke-width": 1.5 }); return { e, x }; });
+      const gauge = add("path", { "stroke-width": 9, opacity: 0.25 }), tank = add("path", { "stroke-width": 9 }), fuel = add("text"); fuel.textContent = "fuel";
+      const TANK = 14000; let half = 0, path, km, at, head, been, flown, loop, landed = 0, clock = 0, fall = null, crashed = 0, puff = 0;
+      const depart = () => { at = [...path[0]]; head = Math.atan2(path[6][1] - at[1], path[6][0] - at[0]); been = [[...at]]; flown = loop = 0; fall = null; crashed = 0; };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
         const wide = s.half > 420;
         if (half !== s.half) {
@@ -90,25 +99,37 @@
         const k = wide ? 1 : 0.68, c = [s.gx, s.gy], dx = active ? at[0] - c[0] : 1e4, dy = active ? at[1] - c[1] : 0, far = Math.hypot(dx, dy) || 1, near = clamp(1 - far / (190 * k), 0, 1);
         if (dt && !still.matches) {
           clock += dt;
-          if (landed > 0) { landed -= dt; if (landed <= 0) depart(); }
+          for (const p of puffs) p.age += dt;
+          if (crashed > 0 || fall) { puff -= dt; if (puff <= 0) { puff = fall ? 0.06 : 0.28; const p = puffs.reduce((a, b) => a.age > b.age ? a : b); p.age = 0; p.x = at[0] - (fall ? 0 : 46 * k); p.y = at[1] - (fall ? 0 : 26 * k); } }
+          if (crashed > 0) { crashed -= dt; if (crashed <= 0) depart(); }
+          else if (fall) {
+            fall.v += 330 * dt; at[1] += fall.v * dt; at[0] = clamp(at[0] + fall.x * dt, 80 * k - half, half - 80 * k); head += clamp(Math.PI / 2 - head, -2.4 * dt, 2.4 * dt) + 0.16 * Math.sin(clock * 30) * dt * 10; been.push([...at]);
+            if (at[1] > 150) { at[1] = 150; crashed = 4.5; fall = null; for (const p of puffs) { p.age = Math.random() * 0.3; p.x = at[0] + (Math.random() - 0.5) * 90 * k; p.y = at[1] + 20 * Math.random(); } }
+          }
+          else if (landed > 0) { landed -= dt; if (landed <= 0) depart(); }
           else {
             let j = 0; path.forEach((v, i) => { if (Math.hypot(v[0] - at[0], v[1] - at[1]) < Math.hypot(path[j][0] - at[0], path[j][1] - at[1])) j = i; });
             const goal = path[Math.min(100, j + 9)], gx = goal[0] - at[0], gy = goal[1] - at[1], g = Math.hypot(gx, gy) || 1, turn = gx * dy - gy * dx > 0 ? 1 : -1;
             let ux = gx / g + near * (3.4 * dx - 1.6 * turn * dy) / far, uy = gy / g + near * (3.4 * dy + 1.6 * turn * dx) / far;
             const wx = half - 40, wy = 190; ux -= 5 * clamp((Math.abs(at[0]) - wx + 40) / 40, 0, 1.5) * Math.sign(at[0]) * near; uy -= 5 * clamp((Math.abs(at[1]) - wy + 40) / 40, 0, 1.5) * Math.sign(at[1]) * near;
             const off = Math.atan2(Math.sin(Math.atan2(uy, ux) - head), Math.cos(Math.atan2(uy, ux) - head)), most = (2.6 + 9 * near) * dt; head += clamp(off, -most, most);
-            const go = (92 + 230 * near) * k * dt; at[0] = clamp(at[0] + Math.cos(head) * go, -wx, wx); at[1] = clamp(at[1] + Math.sin(head) * go, -wy - 15, wy); flown += go * km;
+            const go = (92 + 230 * near) * k * dt; at[0] = clamp(at[0] + Math.cos(head) * go, -wx, wx); at[1] = clamp(at[1] + Math.sin(head) * go, -wy - 15, wy); flown += go * km * (1 - 0.6 * near);
+            if (flown > TANK) { head = Math.atan2(Math.sin(head), Math.cos(head)); if (head < -Math.PI / 2) head += 2 * Math.PI; fall = { v: -60, x: Math.cos(head) * 80 * k }; loop = 0; }
             if (far < 34 * k && loop <= 0) loop = 1; if (loop > 0) loop -= dt / 0.7;
             const last = been[been.length - 1]; if (Math.hypot(at[0] - last[0], at[1] - last[1]) > 4) been.push([...at]); if (been.length > 900) been.shift();
-            if (Math.hypot(at[0] - path[100][0], at[1] - path[100][1]) < 16 * k) { landed = 2.8; at = [...path[100]]; }
+            if (Math.hypot(at[0] - path[100][0], at[1] - path[100][1]) < 16 * k) { landed = 2.8; at = [...path[100]]; fall = null; }
           }
         }
         trail.setAttribute("d", line([...been, at]));
         const roll = loop > 0 ? 1 - loop : 0, big = (wide ? 1.15 : 0.85) * (1 + 0.55 * Math.sin(Math.PI * roll));
         plane.setAttribute("transform", `translate(${at[0]} ${at[1]}) rotate(${head / D + 360 * roll}) scale(${big} ${big * (roll ? Math.cos(2 * Math.PI * roll) : 1)})`);
+        const down = crashed > 0, t = 4.5 - crashed, left = clamp(1 - flown / TANK, 0, 1), low = left < 0.25; plane.setAttribute("opacity", down ? 0 : 1); sad.setAttribute("opacity", down ? 1 : 0);
+        if (down) { const jolt = Math.exp(-5 * t) * Math.cos(t * 22), sob = 1 + 0.03 * Math.sin(t * 11); sad.setAttribute("transform", `translate(${at[0]} ${at[1] + 8}) rotate(${9 + 12 * jolt}) scale(${1.15 * k * (1 + 0.2 * jolt)} ${1.15 * k * (sob - 0.25 * jolt)})`); lip.setAttribute("d", `M24 19Q${33 + 1.5 * Math.sin(t * 14)} 9 42 19`); tears.forEach((q, n) => { const u = (t * 0.9 + n * 0.5) % 1; q.e.setAttribute("transform", `translate(${q.x} ${4 + 34 * u * u}) scale(${Math.min(1, u * 5)})`); }); }
+        puffs.forEach(p => { p.e.setAttribute("opacity", p.age < 1.3 ? 0.75 * (1 - p.age / 1.3) : 0); p.e.setAttribute("cx", p.x + 10 * Math.sin(p.age * 3 + p.x)); p.e.setAttribute("cy", p.y - 48 * p.age); p.e.setAttribute("r", (6 + 17 * p.age) * k); });
+        const gl = (wide ? 28 : 14) - half, gw = wide ? 150 : 84, ink = low ? "#ff5b4a" : "#ffd84d"; fuel.setAttribute("x", gl - 4); fuel.setAttribute("y", -194); fuel.setAttribute("style", `stroke:#111;stroke-width:7px;paint-order:stroke;font-size:${wide ? 21 : 18}px`); gauge.setAttribute("d", `M${gl} -178h${gw}`); tank.setAttribute("d", `M${gl} -178h${Math.max(0.1, gw * left)}`); tank.setAttribute("stroke", ink); tank.setAttribute("opacity", low && left && Math.sin(clock * 12) < -0.3 ? 0.3 : 1);
         storm.setAttribute("opacity", active ? 1 : 0); storm.setAttribute("transform", `translate(${c[0]} ${c[1]}) scale(${k})`); bolt.setAttribute("opacity", near > 0.3 && Math.sin(clock * 26) > -0.2 ? 1 : 0);
         const trip = v => (Math.round(v / 100) * 100).toLocaleString("en-GB");
-        say.textContent = landed > 0 ? flown > 10300 ? `Made it. ${trip(flown - 9640)} km further than planned` : "Landed, right on time" : loop > 0 ? "Missed me!" : flown > 26000 ? "This is your captain. We’re a bit lost" : active ? `${trip(flown)} km flown` : "";
+        say.textContent = down ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? flown > 10300 ? `Made it. ${trip(flown - 9640)} km further than planned` : "Landed, right on time" : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : active ? `${trip(flown)} km flown` : "";
         return !still.matches;
       } };
     },
@@ -220,32 +241,6 @@
         const front = cream.at[1] >= choc.at[1] ? cream : choc;
         if (treat.previousSibling !== front.body) treat.before(front === cream ? choc.body : cream.body, front.body);
         return !still.matches;
-      } };
-    },
-
-    /* Twelve 9s. Running over one turns it upside down, which makes it a 6, and it stays that way until you run over it again. */
-    nines(add) {
-      const all = range(0, 11, 11).map(() => { const e = add("text", { "text-anchor": "middle" }); e.textContent = "9"; return { e, turn: 0, goal: 0 }; });
-      const mean = add("text"), label = add("text"); label.textContent = "average";
-      let over = -1;
-      return { home: () => [0, 0], draw(s, x, y, dt, active) {
-        const wide = s.half > 420, cols = wide ? 6 : 4, size = wide ? 200 : 128, left = -s.half + (wide ? 185 : 58), right = wide ? s.half - 440 : s.half - 58;
-        const spot = i => [left + (right - left) * (i % cols) / (cols - 1), wide ? (i < 6 ? -96 : 96) : -158 + 118 * Math.floor(i / cols)];
-        const on = active ? all.findIndex((_, i) => { const [cx, cy] = spot(i); return Math.abs(s.gx - cx) < size * 0.3 && Math.abs(s.gy - cy) < size * 0.42; }) : -1;
-        if (on >= 0 && on !== over) all[on].goal += 180;
-        over = on;
-        let sum = 0, moving = false;
-        all.forEach((n, i) => {
-          const d = n.goal - n.turn, [cx, cy] = spot(i);
-          n.turn += d * (still.matches ? 1 : 1 - Math.exp(-9 * dt)); if (Math.abs(d) > 0.3) moving = true; else n.turn = n.goal;
-          n.e.setAttribute("y", size * 0.355); n.e.setAttribute("style", `font-size:${size}px`);
-          n.e.setAttribute("transform", `translate(${cx} ${cy}) rotate(${n.turn})`);
-          sum += Math.round(n.turn / 180) % 2 ? 6 : 9;
-        });
-        mean.textContent = (sum / 12).toFixed(sum % 6 ? 2 : 1);
-        mean.setAttribute("style", `font-size:${wide ? 72 : 36}px;letter-spacing:-.04em`); label.setAttribute("style", `font-size:${wide ? 22 : 20}px;font-weight:400`);
-        mean.setAttribute("x", wide ? s.half - 325 : left - 32); mean.setAttribute("y", wide ? 8 : 207); label.setAttribute("x", wide ? s.half - 322 : left + 50); label.setAttribute("y", wide ? 40 : 205);
-        return moving;
       } };
     },
 
@@ -385,62 +380,123 @@
       } };
     },
 
-    /* Nearest bus stop with a k-d tree. The map is cut into boxes, and any box further away than the best stop so far is skipped.
-       The next bus on that stop's road hurries over, waits a moment and drives on. */
-    stops(add) {
-      const road = add("path", { "stroke-width": 9, opacity: 0.2 }), boxes = add("path", { "stroke-width": 1.2, opacity: 0.45 }), looked = add("path", { class: "tint strong" });
-      const all = add("path", { "stroke-width": 8 }), walk = add("path", { "stroke-width": 4 }), ring = add("circle", { r: 13, "stroke-width": 4 }), you = add("circle", { r: 13, class: "ball" });
-      const cabs = range(1, 24, 23).map(() => add("path", { class: "ball", d: "M-19 -9H15Q19 -9 19 -5V9H-19ZM-13 -4H-6M-2 -4H5M9 -4H14" })), text = add("text", { style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:22px" }), here = add("text", { "text-anchor": "middle", style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:20px" });
-      here.textContent = "your bus is here";
-      let half = 0, routes, points, tree, buses, last;
+    /* Buses as a small traffic simulation. The nearest stop comes from a k-d tree: the map is cut into boxes, and any box further
+       away than the best stop so far is skipped. The arrival board runs the same simulation forward, once with the trouble and once without. */
+    stops(add, box, wake) {
+      const OVER = "stroke:#111;stroke-width:8px;paint-order:stroke;", SPEED = 46, MINUTE = 3, REACH = 95, RED = "#dc241f";
+      const LINES = [["73", "Stoke Newington"], ["390", "Archway"], ["24", "Hampstead"], ["29", "Wood Green"], ["38", "Clapton Pond"], ["19", "Finsbury Park"], ["8", "Bow Church"], ["176", "Penge"], ["14", "Putney Heath"], ["134", "North Finchley"], ["91", "Crouch End"], ["68", "West Norwood"], ["25", "Ilford"], ["253", "Hackney Central"]];
+      const road = add("path", { "stroke-width": 13, opacity: 0.2 }), boxes = add("path", { "stroke-width": 1, opacity: 0.25 }), looked = add("path", { class: "tint" }), detour = add("path", { "stroke-width": 5, stroke: "#ffd84d", "stroke-dasharray": "2 10" });
+      const all = add("path", { "stroke-width": 7 }), walk = add("path", { "stroke-width": 4, "stroke-dasharray": "1 8" }), ring = add("circle", { "stroke-width": 4 }), you = add("circle", { class: "ball" });
+      const put = (g, tag, a) => { const e = add(tag, a); g.append(e); return e; }, sub = g => put(g, "g", {}), word = (g, y, size, fill = "#fff") => put(g, "text", { "text-anchor": "middle", y, style: `font-size:${size}px;fill:${fill}` });
+      const troubles = add("g"), cabs = range(1, 24, 23).map(() => {
+        const g = add("g"), side = sub(g), flip = sub(side), front = sub(g), glass = "#20242c", box = (o, x, y, w, h, fill, more = {}) => put(o, "rect", { x, y, width: w, height: h, fill, stroke: "none", ...more });
+        box(flip, -28, -19, 56, 32, RED, { rx: 4, stroke: "#111", "stroke-width": 2.5 }); box(flip, -24, -15, 11, 8, glass); box(flip, 13, -15, 11, 8, glass); box(flip, -24, -1, 32, 7, glass); box(flip, 11, -1, 6, 13, glass); box(flip, 20, -1, 6, 8, glass); box(flip, -28, -5, 56, 1.6, "#fff", { opacity: 0.55 });
+        for (const x of [-16, 15]) put(flip, "circle", { cx: x, cy: 13, r: 5, fill: "#ddd", stroke: "#111", "stroke-width": 3 });
+        box(front, -15, -25, 30, 44, RED, { rx: 4, stroke: "#111", "stroke-width": 2.5 }); box(front, -11, -21, 22, 10, glass); box(front, -11, -8, 22, 11, "#111"); box(front, -11, 5, 22, 8, glass); put(front, "path", { d: "M-10 16h0M10 16h0", stroke: "#ffe9a3", "stroke-width": 4 });
+        return { g, side, flip, front, words: [word(side, -7, 11), word(front, 1.5, 10, "#ffb52e")] };
+      });
+      const here = add("text", { "text-anchor": "middle", style: OVER }); here.textContent = "your bus is here";
+      const svg = here.ownerSVGElement, rows = [...box.querySelectorAll(".times div")].map(e => [...e.children]), head = box.querySelector(".times b"), buttons = [...box.querySelectorAll(".trouble button")];
+      let half = 0, routes, points, tree, buses, halts, me, near, seen, checked, time = 0, due = 0, held = null, zoom = 1, strike = false, trouble = [];
       const build = (pts, x0, y0, x1, y1) => {
         const box = [x0, y0, x1, y1]; if (pts.length <= 3) return { box, pts };
         const axis = x1 - x0 > y1 - y0 ? 0 : 1, by = [...pts].sort((a, b) => a[axis] - b[axis]), m = by.length >> 1, cut = (by[m - 1][axis] + by[m][axis]) / 2;
         return { box, kids: axis ? [build(by.slice(0, m), x0, y0, x1, cut), build(by.slice(m), x0, cut, x1, y1)] : [build(by.slice(0, m), x0, y0, cut, y1), build(by.slice(m), cut, y0, x1, y1)] };
       };
-      const gap = ([x0, y0, x1, y1], p) => Math.hypot(Math.max(x0 - p[0], 0, p[0] - x1), Math.max(y0 - p[1], 0, p[1] - y1));
-      const rect = ([x0, y0, x1, y1]) => `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z`;
-      const leaves = n => n.kids ? n.kids.flatMap(leaves) : [n];
-      return { home: s => [0.12 * s.half, -52], draw(s, x, y, dt) {
-        if (half !== s.half) {
-          half = s.half; const across = Math.max(2, Math.round(half / 150));
-          routes = [...[-142, 4, 138].map((c, i) => u => [u, c + 30 * Math.sin(u / 95 + i * 2.1) + 14 * Math.sin(u / 41 + i)]), ...range(1, across, across - 1).map(i => u => [-half + (i - 0.5) * 2 * half / across + 34 * Math.sin(u / 80 + i * 1.8), u])].map((f, i) => ({ f, end: i < 3 ? half : 230, way: i % 2 ? -1 : 1 }));
-          buses = routes.flatMap((q, i) => { const long = 2 * q.end + 80, n = Math.max(1, Math.round(long / 420)); return Array.from({ length: n }, (_, k) => ({ i, long, at: (k + 0.5 + 0.13 * i % 0.4) * long / n - q.end - 40, v: 32, wait: 0, done: null })); }).slice(0, cabs.length); last = null;
-          points = routes.flatMap(({ f, end }, i) => { const out = []; for (let u = -end + 22 + i * 7 % 30; u < end - 10; u += 54) { const p = f(u); if (Math.abs(p[0]) < half - 8 && Math.abs(p[1]) < 222) out.push([p[0], p[1], i, u]); } return out; });
-          tree = build(points, -half, -H, half, H);
-          road.setAttribute("d", routes.map(({ f, end }) => line(range(-end - 10, end + 10, 90).map(f))).join("")); boxes.setAttribute("d", leaves(tree).map(n => rect(n.box)).join("")); all.setAttribute("d", dots(points));
-        }
-        const p = [x, y], seen = []; let near, best = Infinity, checked = 0;
+      const gap = ([x0, y0, x1, y1], p) => Math.hypot(Math.max(x0 - p[0], 0, p[0] - x1), Math.max(y0 - p[1], 0, p[1] - y1)), rect = ([x0, y0, x1, y1]) => `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z`, leaves = n => n.kids ? n.kids.flatMap(leaves) : [n];
+      const find = () => {
+        seen = []; near = null; checked = 0; let best = Infinity;
         const search = n => {
-          if (gap(n.box, p) >= best) return;
-          if (n.kids) { [...n.kids].sort((a, b) => gap(a.box, p) - gap(b.box, p)).forEach(search); return; }
-          seen.push(n.box); for (const q of n.pts) { checked++; const d = Math.hypot(q[0] - x, q[1] - y); if (d < best) { best = d; near = q; } }
+          if (gap(n.box, me) >= best) return;
+          if (n.kids) { [...n.kids].sort((a, b) => gap(a.box, me) - gap(b.box, me)).forEach(search); return; }
+          seen.push(n.box); for (const q of n.pts) { checked++; const d = Math.hypot(q[0] - me[0], q[1] - me[1]); if (d < best) { best = d; near = q; } }
         };
-        search(tree);
-        looked.setAttribute("d", seen.map(rect).join("")); walk.setAttribute("d", line([p, near]));
-        ring.setAttribute("cx", near[0]); ring.setAttribute("cy", near[1]); you.setAttribute("cx", x); you.setAttribute("cy", y);
-        if (near !== last) { last = near; buses.forEach(b => { b.done = null; b.wait = 0; }); }
-        const road_ = routes[near[2]], goal = road_.way * near[3], ahead = b => { const a = ((goal - b.at) % b.long + b.long) % b.long; return a > b.long - 5 ? 0 : a; }, coming = buses.filter(b => b.i === near[2] && b.done !== near).sort((a, b) => ahead(a) - ahead(b))[0];
-        let arrived = false;
-        buses.forEach(b => {
-          let want = 32;
-          if (b === coming) {
-            want = Math.min(210, Math.sqrt(260 * Math.max(0, ahead(b))));
-            if (ahead(b) < 2) { b.at = goal; b.v = want = 0; b.wait += dt; arrived = true; if (b.wait > 3) { b.done = near; b.wait = 0; } }
+        search(tree); due = 0;
+      };
+      // `at` runs along a road in the direction of travel; a diversion bulges out to the side
+      const place = (i, at, list) => { const q = routes[i], p = q.f(q.way * at); for (const c of list) if (c.type === "diversion" && c.i === i && Math.abs(at - c.s) < REACH) { const k = i < 3 ? 1 : 0; p[k] += (p[k] > 0 ? -1 : 1) * 80 * Math.cos(Math.PI / 2 * (at - c.s) / REACH) ** 2; } return p; };
+      const closed = (i, at, list) => list.some(c => c.type === "diversion" && c.i === i && Math.abs(at - c.s) < REACH - 8);
+      const step = (fleet, list, busy, dt, now) => {
+        for (const b of fleet) {
+          b.halt = null; if (b.dwell > 0) { b.dwell -= dt; b.v = 0; continue; }
+          let v = SPEED; const long = routes[b.i].long;
+          for (const c of list) if (c.i === b.i) {
+            const d = b.at - c.s;
+            if (c.type === "protest" && Math.abs(d) < 80) v *= 0.18;
+            else if (c.type === "diversion" && Math.abs(d) < REACH) { const p = place(b.i, b.at - 1, list), q = place(b.i, b.at + 1, list); v *= 1.1 / Math.hypot(q[0] - p[0], q[1] - p[1]); }
+            else if (c.type === "collision") { if (d > -44 && d < 0 && !b.past) { v = 0; b.hold = (b.hold || 0) + dt; if (b.hold > 8) { b.past = true; b.hold = 0; } } else if (Math.abs(d) > 60) b.past = false; }
+            else if (c.type === "roadworks" && d > -46 && d < -34 && now % 12 < 9) v = 0;
           }
-          for (const o of buses) if (o !== b && o.i === b.i) want = Math.min(want, Math.max(0, ((o.at - b.at + b.long) % b.long - 52) * 1.5));
-          b.v += (want - b.v) * Math.min(1, dt * 7); if (!still.matches) b.at += b.v * dt;
-          if (b.at > routes[b.i].end + 40) b.at -= b.long;
+          for (const o of fleet) if (o !== b && o.i === b.i) v = Math.min(v, Math.max(0, ((o.at - b.at + long) % long - 60 * zoom) * 2));
+          const was = b.at; b.at += v * dt; b.v = v;
+          for (const h of halts[b.i]) if (was < h && b.at >= h && !closed(b.i, h, list)) { b.at = b.halt = h; b.dwell = busy ? 2.6 : 0.7; }
+          if (b.at > routes[b.i].end + 40) b.at -= long;
+        }
+      };
+      const forecast = (list, busy) => {
+        const i = near[2], goal = routes[i].way * near[3], fleet = buses.filter(b => b.i === i).map(b => ({ ...b, id: b.id, eta: b.dwell > 0 && Math.abs(b.at - goal) < 0.01 ? 0 : null }));
+        for (let t = 0; t < 100 && fleet.some(b => b.eta === null); t += 0.05) { step(fleet, list, busy, 0.05, time + t); for (const b of fleet) if (b.eta === null && b.halt === goal) b.eta = t; }
+        return fleet;
+      };
+      const mins = t => Math.floor(t / MINUTE + 0.2), put_ = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+      const board = () => {
+        const i = near[2], goal = routes[i].way * near[3], shut = closed(i, goal, trouble), now = forecast(trouble, strike), usual = forecast([], false), list = shut ? [] : now.filter(b => b.eta !== null || true).sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999));
+        put_(head, shut ? "Your stop is closed" : "Your stop"); put_(head.nextElementSibling, `found by checking ${checked} of ${points.length}`);
+        rows.forEach((r, n) => {
+          const b = list[n]; if (!b) { put_(r[0], shut && !n ? "!" : ""); put_(r[1], shut ? ["Diversion in place", "Try another stop"][n] || "" : ""); put_(r[2], ""); put_(r[3], ""); return; }
+          const m = b.eta === null ? 99 : mins(b.eta), late = m - mins(usual.find(u => u.id === b.id).eta ?? 0);
+          put_(r[0], b.line[0]); put_(r[1], b.line[1]); put_(r[2], b.eta === null ? "30+ min" : m < 1 ? "due" : `${m} min`); put_(r[3], late > 0 && b.eta !== null ? `+${late}` : "");
         });
+      };
+      const paint = { // little scenes on the road
+        protest: g => { const many = range(0, 8, 8).map(n => { const p = sub(g), c = ["#ff9ab0", "#ffd84d", "#6fd3c8", "#c792ff"][n % 4]; put(p, "path", { d: "M0 2V-9", stroke: c, "stroke-width": 7 }); put(p, "path", { d: "M0 -17h0", stroke: "#f0c9a4", "stroke-width": 8 }); if (n % 2 === 0) { put(p, "path", { d: "M5 -8V-32", "stroke-width": 2 }); put(p, "rect", { x: -7, y: -45, width: 25, height: 15, fill: "#fff", stroke: "#111", "stroke-width": 1.5 }); put(p, "path", { d: "M-3 -40H14M-3 -35H9", stroke: "#c8372d", "stroke-width": 2 }); } return p; }); return t => many.forEach((p, n) => p.setAttribute("transform", `translate(${(n - 4) * 15} ${(n % 3) * 8 - 4 - 5 * Math.abs(Math.sin(t * 6 + n * 1.3))})`)); },
+        collision: g => { const car = (x, turn, c) => { const p = sub(g); p.setAttribute("transform", `translate(${x} 0) rotate(${turn})`); put(p, "path", { d: "M-19 6V-3L-12 -5L-7 -13H7L13 -5L19 -2V6Z", fill: c, stroke: "#111", "stroke-width": 2.5 }); put(p, "path", { d: "M-11 7h0M11 7h0", stroke: "#111", "stroke-width": 10 }); put(p, "path", { d: "M-11 7h0M11 7h0", stroke: "#ddd", "stroke-width": 4 }); }; car(-17, 14, "#5ab1ff"); car(19, 162, "#6fd08c"); const bang = put(g, "path", { d: "M0 -34L6 -20L20 -24L12 -11L24 -2L9 -1L4 12L-3 -1L-18 2L-10 -10L-20 -22L-6 -20Z", fill: "#ffb13d", stroke: "#111", "stroke-width": 2 }); return t => bang.setAttribute("transform", `scale(${0.85 + 0.12 * Math.sin(t * 9)})`); },
+        diversion: g => { put(g, "path", { d: "M-34 6H34M-26 6V16M26 6V16", stroke: "#c8372d", "stroke-width": 7 }); put(g, "path", { d: "M-24 6H-14M-2 6H8M20 6H30", "stroke-width": 7, "stroke-linecap": "butt" }); put(g, "rect", { x: -36, y: -28, width: 72, height: 24, fill: "#ffd84d", stroke: "#111", "stroke-width": 2.5 }); word(g, -11, 13, "#111").textContent = "Diversion"; return () => {}; },
+        roadworks: g => { put(g, "path", { d: "M-20 14L0 -22L20 14Z", fill: "#fff", stroke: "#c8372d", "stroke-width": 6 }); put(g, "path", { d: "M-2 -5h0M-2 1L3 7M-2 1L-6 9M-1 2L6 2", stroke: "#111", "stroke-width": 3 }); put(g, "rect", { x: -50, y: -30, width: 17, height: 32, rx: 3, fill: "#111", "stroke-width": 2 }); const red = put(g, "circle", { cx: -41.5, cy: -21, r: 5.5, stroke: "none" }), green = put(g, "circle", { cx: -41.5, cy: -7, r: 5.5, stroke: "none" }); return t => { const stop = t % 12 < 9; red.setAttribute("fill", stop ? "#ff4b3e" : "#421"); green.setAttribute("fill", stop ? "#142" : "#4bdc6a"); }; }
+      };
+      const legal = (i, s) => clamp(s, 34 - routes[i].end, routes[i].end - 34);
+      const start = type => {      // drop it on your road, between the next bus and you
+        const i = near[2], goal = routes[i].way * near[3], long = routes[i].long, next = Math.min(...buses.filter(b => b.i === i).map(b => (goal - b.at + long) % long).filter(d => d > 150), 900), least = { diversion: REACH + 12, protest: 100, collision: 62, roadworks: 66 }[type];
+        const ideal = goal - Math.max(least, next * 0.45), mine = trouble.filter(c => c.i === i), room = a => Math.min(110, ...mine.map(c => Math.abs(c.s - a))), end = routes[i].end - 34;
+        const s = range(-end, end, 60).filter(a => Math.abs(a - goal) >= least).sort((a, b) => room(b) - room(a) || Math.abs(a - ideal) - Math.abs(b - ideal))[0] ?? ideal;
+        const g = put(troubles, "g", {}); trouble.push({ type, i, s: legal(i, s), g, move: paint[type](g) });
+      };
+      buttons.forEach(b => b.addEventListener("click", () => {
+        const type = b.dataset.t, on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on);
+        if (type === "strike") strike = on; else if (on) start(type); else { trouble.find(c => c.type === type).g.remove(); trouble = trouble.filter(c => c.type !== type); }
+        due = 0; wake();
+      }));
+      const where = e => { const q = svg.getBoundingClientRect(); return [((e.clientX - q.left) / q.width * 2 - 1) * half, ((e.clientY - q.top) / q.height * 2 - 1) * H]; };
+      const drag = p => {
+        if (held === "me") { me = [clamp(p[0], 12 - half, half - 12), clamp(p[1], -215, 215)]; find(); return; }
+        let best = Infinity; routes.forEach((q, i) => { for (let a = 34 - q.end; a < q.end - 34; a += 12) { const c = q.f(q.way * a), d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < best) { best = d; held.i = i; held.s = a; } } }); due = Math.min(due, 0.1);
+      };
+      svg.addEventListener("pointerdown", e => { const p = where(e); held = trouble.find(c => { const q = routes[c.i].f(routes[c.i].way * c.s); return Math.hypot(q[0] - p[0], q[1] - p[1]) < 38 * zoom; }) || "me"; if (e.isTrusted) svg.setPointerCapture(e.pointerId); if (held === "me") drag(p); wake(); });
+      svg.addEventListener("pointermove", e => { if (held) { drag(where(e)); wake(); } });
+      for (const t of ["pointerup", "pointercancel"]) svg.addEventListener(t, () => { held = null; });
+      return { home: () => [0, 0], draw(s, x, y, dt) {
+        if (half !== s.half) {
+          half = s.half; zoom = clamp(0.8 * 460 / svg.clientHeight, 1, 1.5); const across = Math.max(2, Math.round(half / 150 / zoom));
+          routes = [...(zoom > 1.2 ? [-120, 96] : [-142, 4, 138]).map((c, i) => u => [u, c + 30 * Math.sin(u / 95 + i * 2.1) + 14 * Math.sin(u / 41 + i)]), ...(zoom > 1.2 ? [u => [u, 400]] : []), ...range(1, across, across - 1).map(i => u => [-half + (i - 0.5) * 2 * half / across + 34 * Math.sin(u / 80 + i * 1.8), u])].map((f, i) => { const end = i < 3 ? half : 230; return { f, end, way: i % 2 ? -1 : 1, long: 2 * end + 80 }; });
+          let id = 0; buses = routes.flatMap((q, i) => { if (q.f(0)[1] > 300) return []; const n = Math.max(2, Math.round(q.long / 330)); return Array.from({ length: n }, (_, k) => ({ id: id++, i, at: (k + 0.35 + 0.13 * i % 0.4) * q.long / n - q.end - 40, v: 0, dwell: 0, line: LINES[(i * 2 + k % 2) % LINES.length] })); }).slice(0, cabs.length);
+          points = routes.flatMap(({ f, end }, i) => { const out = []; for (let u = -end + 24 + i * 7 % 30; u < end - 14; u += 70 * zoom) { const p = f(u); if (Math.abs(p[0]) < half - 10 && Math.abs(p[1]) < 220) out.push([p[0], p[1], i, u]); } return out; });
+          halts = routes.map((q, i) => points.filter(p => p[2] === i).map(p => q.way * p[3])); tree = build(points, -half, -H, half, H); { const q = points.filter(p => p[2] === 1).sort((a, b) => Math.abs(a[0] + 0.3 * half) - Math.abs(b[0] + 0.3 * half))[0]; me = [q[0] + 8, q[1] + 32]; }
+          trouble.forEach(c => c.g.remove()); trouble = []; strike = false; buttons.forEach(b => b.setAttribute("aria-pressed", false)); find();
+          road.setAttribute("d", routes.map(({ f, end }) => line(range(-end - 10, end + 10, 90).map(f))).join("")); boxes.setAttribute("d", leaves(tree).map(n => rect(n.box)).join("")); all.setAttribute("d", dots(points)); all.setAttribute("stroke-width", 7 * zoom); ring.setAttribute("r", 12 * zoom); you.setAttribute("r", 11 * zoom); here.setAttribute("style", OVER + `font-size:${20 * zoom}px`);
+        }
+        if (dt && !still.matches) { time += dt; step(buses, trouble, strike, dt, time); }
+        due -= dt; if (due <= 0) { board(); due = 0.35; }
+        looked.setAttribute("d", seen.map(rect).join("")); walk.setAttribute("d", line([me, near])); ring.setAttribute("cx", near[0]); ring.setAttribute("cy", near[1]); you.setAttribute("cx", me[0]); you.setAttribute("cy", me[1]);
+        const turn = trouble.find(c => c.type === "diversion"); detour.setAttribute("d", turn ? line(range(-REACH, REACH, 30).map(d => place(turn.i, turn.s + d, trouble))) : "M0 0"); detour.setAttribute("opacity", turn ? 1 : 0);
+        for (const c of trouble) { const p = routes[c.i].f(routes[c.i].way * c.s); c.g.setAttribute("transform", `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)}) scale(${zoom * (held === c ? 1.15 : 1)})`); c.move(time); }
+        const goal = routes[near[2]].way * near[3]; let arrived = false;
         cabs.forEach((e, n) => {
-          const b = buses[n]; if (!b) { e.setAttribute("opacity", 0); return; }
-          const q = routes[b.i], w = q.way * b.at, c = q.f(w), d = q.f(w + 4 * q.way), turn = Math.atan2(d[1] - c[1], d[0] - c[0]) * 180 / Math.PI;
-          e.setAttribute("opacity", 1); e.setAttribute("transform", `translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${turn.toFixed(1)})${Math.abs(turn) > 90 ? " scale(1 -1)" : ""}`);
+          const b = buses[n]; if (!b) { e.g.setAttribute("opacity", 0); return; } if (b.dwell > 0 && b.i === near[2] && Math.abs(b.at - goal) < 0.01) arrived = true;
+          const c = place(b.i, b.at, trouble), d = place(b.i, b.at + 3, trouble), dx = d[0] - c[0], dy = d[1] - c[1], level = b.i < 3; e.g.setAttribute("opacity", 1); e.g.setAttribute("transform", `translate(${c[0].toFixed(1)} ${(c[1] - 4).toFixed(1)}) scale(${zoom})`);
+          e.side.setAttribute("opacity", level ? 1 : 0); e.front.setAttribute("opacity", level ? 0 : 1); if (level) { const back = dx < 0; e.flip.setAttribute("transform", back ? "scale(-1 1)" : ""); e.side.setAttribute("transform", `rotate(${clamp(Math.atan2(back ? -dy : dy, Math.abs(dx)) * 57.3, -40, 40).toFixed(1)})`); }
+          for (const w of e.words) put_(w, b.line[0]);
         });
-        const under = near[1] < -170 || near[1] >= y && near[1] < 185;
-        here.setAttribute("opacity", arrived ? 1 : 0); here.setAttribute("x", clamp(near[0], 95 - half, half - 95)); here.setAttribute("y", near[1] + (under ? 42 : -28));
-        const left = x > half - 330; text.textContent = `checked ${checked} of ${points.length} stops`;
-        text.setAttribute("text-anchor", half < 420 ? "middle" : left ? "end" : "start"); text.setAttribute("x", half < 420 ? clamp(x, 125 - half, half - 125) : x + (left ? -26 : 26)); text.setAttribute("y", half < 420 ? (under ? (y < -190 ? y + 40 : y - 26) : (y > 190 ? y - 26 : y + 40)) : clamp(y + 8, -200, 215));
+        here.setAttribute("opacity", arrived ? 1 : 0); here.setAttribute("x", clamp(near[0], 95 * zoom - half, half - 95 * zoom)); here.setAttribute("y", near[1] + (near[1] < 0 ? 48 : -36) * zoom);
         return !still.matches;
       } };
     },
@@ -620,13 +676,13 @@
     football(add) {
       const cellsOurs = add("path", { fill: "#2f8a55", "fill-opacity": 0.5, stroke: "none" }), has = add("path", { fill: "#fff", "fill-opacity": 0.3, stroke: "none" }), cells = add("path", { "stroke-width": 1.2, opacity: 0.5 });
       const pitch = add("path", { "stroke-width": 2.6 }), net = add("path", { "stroke-width": 5 }), aimLine = add("path", { "stroke-width": 3, "stroke-dasharray": "2 9" });
-      const solid = add("path", { "stroke-width": 21 }), rings = add("path", { "stroke-width": 21 }), holes = add("path", { "stroke-width": 14, class: "hollow" }), glow = add("circle", { r: 17, "stroke-width": 3, stroke: "#ffd84d" }), ball = add("circle", { r: 7.5, fill: "#ffd84d", stroke: "#111", "stroke-width": 3 });
+      const solid = add("path", { "stroke-width": 21 }), rings = add("path", { "stroke-width": 21 }), holes = add("path", { "stroke-width": 14, class: "hollow" }), glow = add("path", { "stroke-width": 5 }), secs = add("text", { "text-anchor": "middle" }), ball = add("circle", { r: 7.5, fill: "#ffd84d", stroke: "#111", "stroke-width": 3 });
       const OVER = "stroke:#111;stroke-width:10px;paint-order:stroke;", say = add("text", { "text-anchor": "middle", style: OVER + "font-size:34px" }), tally = add("text", { style: OVER + "font-size:24px" }), press = presses(ball);
       const TEAM = [[-0.95, 0], [-0.62, -0.7], [-0.68, -0.24], [-0.68, 0.26], [-0.6, 0.72], [-0.3, -0.42], [-0.38, 0.04], [-0.28, 0.5], [0.2, -0.66], [0.3, 0.08], [0.16, 0.7]], FEW = [0, 1, 4, 6, 8, 10], h = 205, r = random(3);
-      let half = 0, w, n, base, men, b, time = 0, goals = 0, passes = 0, word = "", hold = 0, idle = 0, hands = 0, press_ = 0, was = false;
+      let half = 0, w, n, base, men, b, time = 0, goals = 0, passes = 0, word = "", hold = 0, idle = 0, hands = 0, was = false;
       const to = (m, x, y, v, dt) => { const dx = x - m[0], dy = y - m[1], d = Math.hypot(dx, dy); if (d > 0.5) { const go = Math.min(d, v * dt); m[0] += dx / d * go; m[1] += dy / d * go; } };
       const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), closest = (p, a, z) => { let k = a; for (let i = a; i < z; i++) if (gap(men[i], p) < gap(men[k], p)) k = i; return k; };
-      const kick = () => { men = base.map((p, i) => [p[0] * w * (i < n ? 1 : 0.94) + (i < n ? 0 : 0.05 * w), p[1] * h]); b = { at: [...men[n > 6 ? 6 : 3]], who: n > 6 ? 6 : 3 }; passes = 0; idle = 1.2; press_ = -1; hold = 0; };
+      const limit = () => Math.max(1.8, 4 - 0.3 * goals), kick = () => { men = base.map((p, i) => [p[0] * w * (i < n ? 1 : 0.94) + (i < n ? 0 : 0.05 * w), p[1] * h]); b = { at: [...men[n > 6 ? 6 : 3]], who: n > 6 ? 6 : 3 }; passes = 0; idle = 1.2; hold = 0; b.clock = b.most = 5; };
       const over = text => { word = text; hold = 1.5; b.dead = true; };
       const send = (p, shot) => { const from = [...b.at], d = gap(from, p); b = { at: from, from, to: p, t: 0, long: Math.max(0.18, d / (shot ? 620 : 430)), shot, by: b.who }; };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
@@ -641,14 +697,14 @@
           men.forEach((m, i) => {
             const own = i < n, keeper = i === 0 || i === n; if (i === b.who) { if (!hold) to(m, w * 0.8, m[1] * 0.9, 20 * size, dt); return; }
             if (keeper) { if (i === n && b.shot) to(m, w - 10, b.to[1], 64, dt); else to(m, own ? 12 - w : w - 12, clamp(b.at[1] * 0.25, -28, 28), 40, dt); return; }
-            if (i === run) { to(m, ...b.to, 135, dt); return; } if (i === chase && !hold) { to(m, ...(b.to || b.at), b.to ? 95 : (playing ? 34 : 26) * size, dt); return; }
+            if (i === run) { to(m, ...b.to, 135, dt); return; } if (i === chase && !hold) { to(m, ...(b.to || b.at), b.to ? 95 : playing ? Math.max(0, gap(m, b.at) - 22) / Math.max(0.05, b.clock) : 26 * size, dt); return; }
             const p = base[i]; to(m, clamp((p[0] + (own ? 0.16 + 0.42 * lead : 0.02 + 0.34 * lead)) * w + 16 * Math.sin(time * 0.7 + i * 2.4), 14 - w, w - 30), clamp(p[1] * h + 20 * Math.sin(time * 0.6 + i * 1.7), 14 - h, h - 14), 46 * size, dt);
           });
           for (let i = 0; i < 2 * n; i++) for (let j = 0; j < i; j++) { const d = gap(men[i], men[j]) || 1, room = 23; if (d < room && i !== b.who) { men[i][0] += (men[i][0] - men[j][0]) / d * (room - d) * 0.3; men[i][1] += (men[i][1] - men[j][1]) / d * (room - d) * 0.3; } }
           if (b.who !== undefined) {
             b.at = [men[b.who][0] + 9, men[b.who][1] + 5];
             if (!hold) {
-              press_ = gap(men[closest(men[b.who], n + 1, 2 * n)], men[b.who]) < 27 * size ? press_ + dt : 0; if (press_ > 0.9 && playing) over("tackled!");
+if (playing) { b.clock -= dt; if (b.clock <= 0) over("tackled!"); }      // the nearest defender runs just fast enough to arrive at zero
               idle -= dt; if (!playing && idle <= 0) {          // the machine's turn: the most forward safe pass, or a shot
                 idle = 0.9 + 0.5 * r(); const me = men[b.who];
                 if (me[0] > w * 0.42) send([w + 6, me[1] > 0 ? -mouth + 6 : mouth - 6], true);
@@ -659,7 +715,7 @@
             b.t = Math.min(1, b.t + dt / b.long); b.at = [b.from[0] + (b.to[0] - b.from[0]) * b.t, b.from[1] + (b.to[1] - b.from[1]) * b.t];
             if (b.t === 1) {
               if (b.shot) { if (Math.abs(men[n][1] - b.to[1]) < 16) over("saved!"); else { if (playing) goals++; over(`GOAL! ${passes} pass${passes === 1 ? "" : "es"}`); } }
-              else { const k = closest(b.to, 0, 2 * n); if (k < n) { if (k !== b.by) passes++; b = { at: b.at, who: k }; press_ = 0; idle = 0.8; } else over("their zone, their ball"); }
+              else { const k = closest(b.to, 0, 2 * n); if (k < n) { if (k !== b.by) passes++; b = { at: b.at, who: k }; b.clock = b.most = limit(); idle = 0.8; } else over("their zone, their ball"); }
             }
           }
         }
@@ -682,7 +738,9 @@
         solid.setAttribute("d", dots(men.slice(0, n))); rings.setAttribute("d", dots(men.slice(n))); holes.setAttribute("d", dots(men.slice(n)));
         pitch.setAttribute("d", `M${-w} ${-h}H${w}V${h}H${-w}ZM0 ${-h}V${h}M-52 0a52 52 0 1 0 104 0a52 52 0 1 0 -104 0M${-w} -105h${w * 0.27}v210h${-w * 0.27}M${w} -105h${-w * 0.27}v210h${w * 0.27}`);
         net.setAttribute("d", `M${w} ${-mouth}h13v${2 * mouth}h-13`); net.setAttribute("stroke", live && shot ? "#ffd84d" : "#fff");
-        const own = b.who !== undefined ? men[b.who] : [0, 999]; glow.setAttribute("cx", own[0]); glow.setAttribute("cy", own[1]); ball.setAttribute("cx", b.at[0]); ball.setAttribute("cy", b.at[1]);
+        const own = b.who !== undefined ? men[b.who] : [0, 999]; const f = b.who === undefined || hold || !playing ? 0 : clamp(b.clock / b.most, 0, 1), hue = b.clock < 1.2 ? "#ff5b4a" : "#ffd84d";
+        glow.setAttribute("stroke", f ? hue : "#ffd84d"); glow.setAttribute("opacity", b.who === undefined ? 0 : 1); glow.setAttribute("d", line(range(0, f || 1, 40).map(u => [own[0] + 19 * Math.sin(2 * Math.PI * u), own[1] - 19 * Math.cos(2 * Math.PI * u)])));
+        secs.textContent = f ? `${Math.max(0, b.clock).toFixed(1)}s` : ""; secs.setAttribute("x", clamp(own[0], 26 - w, w - 26)); secs.setAttribute("y", own[1] + (own[1] < -h + 62 ? 46 : -28)); secs.setAttribute("style", OVER + `font-size:${size < 1 ? 21 : 25}px;fill:${hue}`); ball.setAttribute("cx", b.at[0]); ball.setAttribute("cy", b.at[1]);
         const lift = b.to && !b.dead ? Math.sin(Math.PI * b.t) : 0; ball.setAttribute("r", 7.5 + 4 * lift);
         say.textContent = word || (active && !goals && !passes && b.who !== undefined ? "click a green zone to pass" : ""); say.setAttribute("y", word ? 12 : -h + 40); say.setAttribute("style", OVER + `font-size:${(word ? 38 : 24) * (size < 1 ? 0.75 : 1)}px`);
         tally.textContent = goals ? `Goals ${goals}` : ""; tally.setAttribute("x", 12 - w); tally.setAttribute("y", h - 12);
@@ -690,102 +748,122 @@
       } };
     },
 
-    /* Press to throw. Each dart misses by a normally distributed amount, and the ring, which shrinks and grows, is two standard deviations wide.
-       It then drops into a column for how far left or right it landed. The line is the shape to expect from every throw so far. */
+    /* An arcade round: hit the lit number before the time runs out, on a board that starts to slide and then to spin. Three misses and it is over.
+       Every dart misses by a normally distributed amount, and the ring, which shrinks and grows, is two standard deviations wide.
+       The columns count how far left or right of the middle each dart landed, and the line is the shape to expect from every throw so far. */
     darts(add) {
-      const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], MM = 1.09, BIN = 14, EDGE = 16, FULL = 80, MOST = 600, OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;";
+      const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], MM = 1.09, BIN = 14, EDGE = 16, OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;", LEFT = "\u2665\uFE0E", GONE = "\u2661\uFE0E";
       const board = add("g"), on = (tag, attrs) => { const e = add(tag, attrs); board.append(e); return e; }, press = presses(board);
       const wedge = (i, a, b) => { const p = (r, t) => `${(r * MM * Math.sin(t)).toFixed(1)} ${(-r * MM * Math.cos(t)).toFixed(1)}`, l = (i - 0.5) * Math.PI / 10, h = (i + 0.5) * Math.PI / 10; return `M${p(a, l)}L${p(b, l)}A${b * MM} ${b * MM} 0 0 1 ${p(b, h)}L${p(a, h)}A${a * MM} ${a * MM} 0 0 0 ${p(a, l)}Z`; };
       const paint = (fill, odd, bands) => on("path", { fill, stroke: "none", d: ORDER.map((_, i) => i % 2 === odd ? bands.map(b => wedge(i, ...b)).join("") : "").join("") });
-      paint("#efe6d2", 1, [[15.9, 99], [107, 162]]); paint("#262626", 0, [[15.9, 99], [107, 162]]); paint("#c8372d", 0, [[99, 107], [162, 170]]); paint("#2f8a55", 1, [[99, 107], [162, 170]]);
+      paint("#efe6d2", 1, [[15.9, 99], [107, 162]]); paint("#262626", 0, [[15.9, 99], [107, 162]]); const lit = on("path", { fill: "#ffd84d", stroke: "none" }); paint("#c8372d", 0, [[99, 107], [162, 170]]); paint("#2f8a55", 1, [[99, 107], [162, 170]]);
       on("circle", { r: 15.9 * MM, fill: "#2f8a55", stroke: "none" }); on("circle", { r: 6.35 * MM, fill: "#c8372d", stroke: "none" });
       for (const r of [6.35, 15.9, 99, 107, 162, 170]) on("circle", { r: r * MM, "stroke-width": 1.2, opacity: 0.8 });
-      ORDER.forEach((n, i) => { const t = i * Math.PI / 10; on("text", { x: 204 * Math.sin(t), y: -204 * Math.cos(t) + 6, style: "font-size:17px", "text-anchor": "middle" }).textContent = n; });
-      const DART = "M0 0L5 13", stuck = on("path", { "stroke-width": 7, stroke: "#111" }), pricks = on("path", { "stroke-width": 4, stroke: "#ffd84d" });
-      const dart = () => { const g = on("g", { opacity: 0 }), put = (d, stroke, width, fill = "none") => g.append(add("path", { d, stroke, "stroke-width": width, fill })); put(DART, "#ddd", 2.4); put("M5 13L14 37", "#111", 9); put("M5 13L14 37", "#c9a23a", 5.5); put("M14 37L19 50", "#eee", 2.6); put("M17 45L10 62L22 58L34 54L24 42Z", "#111", 2, "#ff7a45"); return g; };
-      const inHand = [dart(), dart(), dart()], ring = on("circle", { "stroke-width": 3.4, stroke: "#ffd84d" }), cross = on("path", { "stroke-width": 3, stroke: "#ffd84d" }), shout = on("text", { "text-anchor": "middle", style: OVER + "font-size:40px" });
-      const heap = add("path"), bell = add("path", { "stroke-width": 3 }), base = add("path", { "stroke-width": 1.6 });
-      const words = ["left", "middle", "right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; }), total = add("text", { style: OVER }), best = add("text", { style: OVER, "text-anchor": "end" });
+      const digits = ORDER.map((n, i) => { const t = i * Math.PI / 10, e = on("text", { "text-anchor": "middle", style: "font-size:17px" }); e.textContent = n; return { e, x: 204 * Math.sin(t), y: -204 * Math.cos(t) }; });
+      const stuck = on("path", { "stroke-width": 7, stroke: "#111" }), pricks = on("path", { "stroke-width": 4, stroke: "#ffd84d" });
+      const dart = into => { const g = add("g", { opacity: 0 }), put = (d, stroke, width, fill = "none") => g.append(add("path", { d, stroke, "stroke-width": width, fill })); into?.append(g); put("M0 0L5 13", "#ddd", 2.4); put("M5 13L14 37", "#111", 9); put("M5 13L14 37", "#c9a23a", 5.5); put("M14 37L19 50", "#eee", 2.6); put("M17 45L10 62L22 58L34 54L24 42Z", "#111", 2, "#ff7a45"); return g; };
+      const fresh = dart(board), flying = dart(), ring = add("circle", { "stroke-width": 3.4, stroke: "#ffd84d" }), cross = add("path", { "stroke-width": 3, stroke: "#ffd84d" }), shout = add("text", { "text-anchor": "middle" });
+      const heap = add("path"), bell = add("path", { "stroke-width": 3 }), base = add("path", { "stroke-width": 1.6 }), fuse = add("path", { "stroke-width": 8, stroke: "#ffd84d" });
+      const words = ["left", "middle", "right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; }), task = add("text"), lives = add("text", { "text-anchor": "end" }), tally = add("text");
       const r = random(Date.now() | 0), grid = range(-EDGE - 0.5, EDGE + 0.5, 132), expect = grid.map(() => 0);
-      let aim = [0, 0], darts = [], begun = false, clock = 0, go = [], record = 0, shake = 0, flash = 0;
-      const count = (x, sd, sign) => grid.forEach((b, i) => { expect[i] += sign * BIN / sd / Math.sqrt(2 * Math.PI) * Math.exp(-(((b * BIN - x) / sd) ** 2) / 2); });
-      const toss = (sd, fall) => {
-        const at = [aim[0] + normal(r) * sd, aim[1] + normal(r) * sd], d = { at, from: aim[0], sd, bin: clamp(Math.round(at[0] / BIN), -EDGE, EDGE), fall }; darts.push(d); count(aim[0], sd, 1);
-        if (darts.length > MOST) { const o = darts.shift(); count(o.from, o.sd, -1); } return d;
-      };
-      const worth = ([x, y]) => {
-        const d = Math.hypot(x, y) / MM, n = ORDER[Math.round((Math.atan2(x, -y) / (2 * Math.PI) + 1) * 20) % 20];
-        return d < 6.35 ? [50, "BULLSEYE"] : d < 15.9 ? [25, "25"] : d > 170 ? [0, "missed"] : d > 162 ? [2 * n, `double ${n}`] : d > 99 && d < 107 ? [3 * n, `triple ${n}!`] : [n, `${n}`];
-      };
-      while (darts.length < FULL) toss(26, 0);
+      let mode = "ready", goal = 0, hits = 0, points = 0, hearts = 3, left = 0, best = 0, spin = 0, clock = 0, slide = 0, shot = null, darts = [], pile = [], flash = 0, cry = [0, 0, "", "#fff"], shake = 0, pause = 0;
+      const count = (x, sd) => grid.forEach((b, i) => { expect[i] += BIN / sd / Math.sqrt(2 * Math.PI) * Math.exp(-(((b * BIN - x) / sd) ** 2) / 2); });
+      const land = (x, from, sd, fall) => { pile.push({ bin: clamp(Math.round(x / BIN), -EDGE, EDGE), fall }); count(from, sd); };
+      for (let i = 0; i < 80; i++) land(normal(r) * 26, 0, 26, 0);
+      const worth = ([x, y]) => { const d = Math.hypot(x, y) / MM, n = ORDER[Math.round((Math.atan2(x, -y) / (2 * Math.PI) + 1) * 20) % 20]; return d < 6.35 ? [50, "BULLSEYE!", 0] : d < 15.9 ? [25, "outer bull", 0] : d > 170 ? [0, "off the board", -1] : d > 162 ? [2 * n, `double ${n}!`, n] : d > 99 && d < 107 ? [3 * n, `TRIPLE ${n}!`, n] : [n, `${n}`, n]; };
+      const limit = () => Math.max(2.6, 7 - 0.35 * hits), next = () => { let n; do n = Math.floor(r() * 20); while (n === goal); goal = n; left = limit(); };
+      const lose = text => { hearts--; cry = [cry[0], cry[1], text, "#ff8a7d"]; flash = 1.2; if (hearts <= 0) { mode = "over"; best = Math.max(best, points); pause = 0.8; } else next(); };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
-        const wide = s.half > 420, k = wide ? Math.min(1, (2 * s.half - 220) / 930) : 0.55, col = BIN * k; clock += dt;
-        const cx = wide ? -Math.min(300, s.half - 110 - 222 * k) : 0, cy = wide ? 0 : -108, hx = wide ? Math.min(250, s.half - 110 - 228 * k) : 0, floor = wide ? 172 : 192;
-        const local = q => { let ax = (q[0] - cx) / k, ay = (q[1] - cy) / k; const far = Math.hypot(ax, ay) / (170 * MM); return far > 1 ? [ax / far, ay / far] : [ax, ay]; };
-        const size = still.matches ? 28 : 30 + 16 * Math.cos(clock * 4.2);
-        if (active) aim = local([s.gx, s.gy]);
+        const wide = s.half > 420, k = wide ? Math.min(1, (2 * s.half - 220) / 930) : 0.55, col = BIN * k, on_ = mode === "play", calm = still.matches; clock += dt; pause = Math.max(0, pause - dt);
+        const amp = on_ && !calm ? Math.min(wide ? 44 : 52, Math.max(0, hits - 1) * 13) : 0, turn = on_ && !calm ? Math.min(1.1, Math.max(0, hits - 3) * 0.16) * (Math.floor(hits / 4) % 2 ? -1 : 1) : 0;
+        slide += dt * (0.9 + 0.09 * hits); spin += turn * dt; if (!on_) spin *= Math.exp(-4 * dt);
+        const cx = (wide ? -Math.min(300, s.half - 110 - 222 * k) : 0) + amp * Math.sin(slide), cy = wide ? 0 : -100, hx = wide ? Math.min(250, s.half - 110 - 228 * k) : 0, floor = wide ? 172 : 192;
+        const c = Math.cos(spin), q = Math.sin(spin), size = calm ? 26 : 29 + 15 * Math.cos(clock * (4.4 + 0.25 * hits)), wob = on_ && !calm ? Math.min(16, 3 + 1.6 * hits) : 0, sight = p => [p[0] + wob * k * Math.sin(clock * 2.3), p[1] + wob * k * Math.sin(clock * 3.1 + 1)];
         while (press.length) {
-          aim = local(press.shift()); if (go.some(d => d.fly < 1) && go.length === 3) continue;
-          if (!begun) { darts = []; expect.fill(0); begun = true; } if (go.length === 3) go = [];
-          const d = toss(size / 2, 1); d.fly = still.matches ? 1 : 0; go.push(d); if (still.matches) { d.score = worth(d.at); flash = 1; }
+          const p = press.shift(); if (shot || pause) continue;
+          if (mode !== "play") { mode = "play"; hits = points = 0; hearts = 3; darts = []; pile = []; expect.fill(0); spin = slide = 0; goal = -1; next(); cry = [cx, cy, "go!", "#fff"]; flash = 0.8; continue; }
+          const a = sight(p); shot = { aim: a, sd: size / 2, to: [a[0] + normal(r) * size / 2 * k, a[1] + normal(r) * size / 2 * k], t: 0 };
         }
-        let busy = false;
-        for (const d of go) if (d.fly < 1) { busy = true; d.fly = Math.min(1, d.fly + dt / 0.26); if (d.fly === 1) { d.score = worth(d.at); shake = 1; flash = 1.1; } }
+        if (shot) {
+          shot.t = calm ? 1 : Math.min(1, shot.t + dt / 0.28); const u = 1 - (1 - shot.t) ** 1.6; flying.setAttribute("transform", `translate(${shot.to[0] * u + (cx * 0.5) * (1 - u)} ${shot.to[1] * u + 300 * (1 - u) - 60 * Math.sin(Math.PI * u)}) scale(${k * (1.15 + 3.4 * (1 - u))})`);
+          if (shot.t === 1) {      // the board has moved on by now, so aim ahead of it
+            const X = (shot.to[0] - cx) / k, Y = (shot.to[1] - cy) / k, at = [X * c + Y * q, Y * c - X * q], w = worth(at); land(X, (shot.aim[0] - cx) / k, shot.sd, 1); if (w[2] >= 0) { darts.push(at); shake = 1; } shot = null; cry = [clamp(cx + X * k, 90 - s.half, s.half - 90), cy + Y * k];
+            if (on_) { if (w[2] === ORDER[goal] || w[2] === 0) { hits++; points += w[0]; cry.push(`${w[1]} +${w[0]}`, "#ffd84d"); flash = 1.2; next(); } else lose(`not ${ORDER[goal]}!`); }
+          }
+        } else if (on_ && !calm) { left -= dt; if (left <= 0) { cry = [cx, cy]; lose("too slow!"); } }
         shake = Math.max(0, shake - dt * 5); flash = Math.max(0, flash - dt);
-        board.setAttribute("transform", `translate(${cx + 5 * shake * Math.sin(clock * 70)} ${cy - 3 * shake}) scale(${k})`);
-        const old = dots(darts.filter(d => !go.includes(d)).map(d => d.at)) || "M0 0"; stuck.setAttribute("d", old); pricks.setAttribute("d", old); stuck.setAttribute("opacity", darts.length > go.length ? 1 : 0); pricks.setAttribute("opacity", darts.length > go.length ? 1 : 0);
-        inHand.forEach((e, i) => {
-          const d = go[i]; e.setAttribute("opacity", d ? 1 : 0); if (!d) return;
-          const u = 1 - (1 - d.fly) ** 1.6, big = 1.15 + 3.2 * (1 - u); e.setAttribute("transform", `translate(${d.at[0] * (0.4 + 0.6 * u)} ${d.at[1] * u + 330 * (1 - u) - 70 * Math.sin(Math.PI * u)}) rotate(${d.fly === 1 && d === go[go.length - 1] ? 9 * shake * Math.sin(clock * 60) : 0}) scale(${big})`);
-        });
-        for (const e of [ring, cross]) e.setAttribute("opacity", active ? 1 : 0);
-        ring.setAttribute("cx", aim[0]); ring.setAttribute("cy", aim[1]); ring.setAttribute("r", size); cross.setAttribute("d", `M${aim[0] - 6} ${aim[1]}h12M${aim[0]} ${aim[1] - 6}v12`);
-        const down = go.filter(d => d.fly === 1), last = down[down.length - 1], sum = down.reduce((n, d) => n + d.score[0], 0); if (down.length === 3) record = Math.max(record, sum);
-        shout.textContent = flash && last ? last.score[1] : ""; if (last) { shout.setAttribute("x", clamp(last.at[0], -110, 110)); shout.setAttribute("y", last.at[1] - 26 - 22 * (1.1 - flash)); }
-        const landed = darts.filter(d => d.fly === undefined || d.fly === 1), piles = {}; let falling = false, tall = 9;
-        for (const d of landed) tall = Math.max(tall, d.pile = piles[d.bin] = (piles[d.bin] || 0) + 1);
-        const row = (wide ? 250 : 140) / Math.max(tall, ...expect);
-        heap.setAttribute("stroke-width", Math.min(col * 0.82, row * 0.9)); 
-        heap.setAttribute("d", dots(landed.map(d => {
-          const end = floor - (d.pile - 0.45) * row, top = wide ? -70 : 30; d.fall = Math.max(0, d.fall - dt * 2.6); if (d.fall) falling = true;
-          return [hx + d.bin * col, end + (Math.min(top, end) - end) * (1 - (1 - d.fall) ** 2)];
-        })) || "M0 0"); heap.setAttribute("opacity", landed.length ? 1 : 0);
-        bell.setAttribute("d", line(grid.map((b, i) => [hx + b * col, floor - (expect[i] + 0.2) * row])));
-        base.setAttribute("d", line([[hx - (EDGE + 0.5) * col, floor], [hx + (EDGE + 0.5) * col, floor]]));
+        board.setAttribute("transform", `translate(${cx + 5 * shake * Math.sin(clock * 70)} ${cy - 3 * shake}) scale(${k}) rotate(${spin * 57.2958})`);
+        lit.setAttribute("d", mode === "play" ? wedge(goal, 15.9, 162) : "M0 0"); lit.setAttribute("opacity", 0.8 + 0.2 * Math.sin(clock * 9));
+        digits.forEach((d, i) => { const big = mode === "play" && i === goal; d.e.setAttribute("transform", `translate(${d.x} ${d.y}) rotate(${-spin * 57.2958}) translate(0 ${big ? 8 : 6})`); d.e.setAttribute("style", `font-size:${big ? 27 : 17}px;fill:${big ? "#ffd84d" : "#fff"}`); });
+        const old = dots(darts.slice(0, -1)) || "M0 0"; for (const e of [stuck, pricks]) { e.setAttribute("d", old); e.setAttribute("opacity", darts.length > 1 ? 1 : 0); }
+        const last = darts[darts.length - 1]; fresh.setAttribute("opacity", last ? 1 : 0); if (last) fresh.setAttribute("transform", `translate(${last[0]} ${last[1]}) rotate(${-spin * 57.2958 + 9 * shake * Math.sin(clock * 60)}) scale(1.15)`); flying.setAttribute("opacity", shot ? 1 : 0);
+        const a = sight([s.gx, s.gy]), aiming = active && !shot; for (const e of [ring, cross]) e.setAttribute("opacity", aiming ? 1 : 0); ring.setAttribute("cx", a[0]); ring.setAttribute("cy", a[1]); ring.setAttribute("r", size * k); cross.setAttribute("d", `M${a[0] - 6} ${a[1]}h12M${a[0]} ${a[1] - 6}v12`);
+        shout.textContent = flash ? cry[2] : ""; shout.setAttribute("x", cry[0]); shout.setAttribute("y", clamp(cry[1] - 20 - 26 * (1.2 - flash), -190, 200)); shout.setAttribute("style", OVER + `font-size:${wide ? 34 : 23}px;fill:${cry[3]}`);
+        const piles = {}; let falling = false, tall = 9; for (const d of pile) tall = Math.max(tall, d.n = piles[d.bin] = (piles[d.bin] || 0) + 1);
+        const row = (wide ? 235 : 100) / Math.max(tall, ...expect); heap.setAttribute("stroke-width", Math.min(col * 0.82, row * 0.9)); heap.setAttribute("opacity", pile.length ? 1 : 0);
+        heap.setAttribute("d", dots(pile.map(d => { const end = floor - (d.n - 0.45) * row, top = wide ? -60 : 70; d.fall = Math.max(0, d.fall - dt * 2.6); if (d.fall) falling = true; return [hx + d.bin * col, end + (Math.min(top, end) - end) * (1 - (1 - d.fall) ** 2)]; })) || "M0 0");
+        bell.setAttribute("d", line(grid.map((b, i) => [hx + b * col, floor - (expect[i] + 0.2) * row]))); base.setAttribute("d", line([[hx - (EDGE + 0.5) * col, floor], [hx + (EDGE + 0.5) * col, floor]]));
         words.forEach((e, i) => { e.setAttribute("x", hx + (i - 1) * (EDGE + 0.5) * col); e.setAttribute("y", floor + (wide ? 30 : 24)); e.setAttribute("style", `font-size:${wide ? 21 : 18}px`); });
-        total.textContent = begun ? wide ? `${sum} with ${down.length} dart${down.length === 1 ? "" : "s"}` : `${sum}` : wide ? "Click to throw" : ""; best.textContent = record ? `best ${record}` : "";
-        const big = wide ? 38 : 26; total.setAttribute("style", OVER + `font-size:${big}px`); best.setAttribute("style", OVER + `font-size:${wide ? 26 : 20}px`);
-        total.setAttribute("x", wide ? hx - (EDGE + 0.5) * col : 14 - s.half); best.setAttribute("x", wide ? hx + (EDGE + 0.5) * col : s.half - 14); for (const e of [total, best]) e.setAttribute("y", wide ? -160 : -200);
-        return active && !still.matches || falling || busy || shake > 0 || flash > 0;
+        const L = wide ? hx - (EDGE + 0.5) * col : 14 - s.half, R = wide ? hx + (EDGE + 0.5) * col : s.half - 14, T = wide ? -176 : -198, say = (e, t, x, y, size) => { e.textContent = t; e.setAttribute("x", x); e.setAttribute("y", y); e.setAttribute("style", OVER + `font-size:${size}px`); };
+        say(task, mode === "play" ? `Hit ${ORDER[goal]}` : mode === "over" ? `${points} points` : "Click to start", L, T, wide ? 38 : 24); say(lives, mode === "play" ? LEFT.repeat(hearts) + GONE.repeat(3 - hearts) : "", R, T, wide ? 32 : 24);
+        say(tally, mode === "play" ? `${points}` + (wide ? " points" : "") : mode === "over" ? wide ? `best ${best}. Click to play again` : `best ${best}` : "", L, T + (wide ? 34 : 24), wide ? 22 : 18);
+        const f = clamp(left / limit(), 0, 1); fuse.setAttribute("opacity", mode === "play" && !calm ? 1 : 0); fuse.setAttribute("stroke", f < 0.35 ? "#ff5b4a" : "#ffd84d"); fuse.setAttribute("d", wide ? `M${L} ${T + 54}h${Math.max(0.1, f * (R - L))}` : `M${L} 38h${Math.max(0.1, f * (R - L))}`);
+        return !calm && (active || mode === "play" || falling || !!shot || flash > 0 || pause > 0 || Math.abs(spin) > 0.01) || falling && calm;
       } };
     },
 
-    /* Dynamic programming: the cheapest left-to-right path over the ink that also goes through the cursor.
-       Across the depth of the well, a low first curve means sand, and a high last curve as well means oil rather than water. */
-    wells(add) {
-      const STEP = 7, ROWS = 63, REACH = 5, tints = { oil: "#f0a92e", water: "#3f8fe0" }, bands = add("g"), ink = add("path", { "stroke-width": 3.6, opacity: 0.6 }), path = add("path", { "stroke-width": 6 }), pin = add("path", { "stroke-width": 24 }), hole = add("path", { "stroke-width": 13, class: "hollow" });
-      const OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;", say = add("text", { style: OVER, "text-anchor": "middle" }), tally = add("text", { style: OVER, "text-anchor": "middle", y: -200 });
-      let half = 0, edge = 14, cols, cost, zones = [], was = null;
-      const Y = j => (j - (ROWS - 1) / 2) * STEP;
+    /* Drilling for oil. The line through the ball is dynamic programming: the cheapest left-to-right path over the ink.
+       The outer curves pinch together over the best rock, so the narrowest places hold oil and the next narrowest hold water. */
+    wells(add, box, wake) {
+      const STEP = 7, ROWS = 63, REACH = 5, TINT = { oil: "#f0a92e", water: "#3f8fe0", shale: "#8b8580" }, OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;", TRIES = 5;
+      const bands = add("g"), ink = add("path", { "stroke-width": 3.6, opacity: 0.6 }), path = add("path", { "stroke-width": 6 }), hole = add("path", { "stroke-width": 9, stroke: "#c9c9c9", "stroke-dasharray": "7 5", "stroke-linecap": "butt" }), pin = add("path", { "stroke-width": 24 }), eye = add("path", { "stroke-width": 13, class: "hollow" });
+      const rig = add("g"), put = (tag, a) => { const e = add(tag, a); rig.append(e); return e; }; put("path", { d: "M-22 58L-5 0H5L22 58M-17 41H17M-11 21H11M-17 41L11 21M17 41L-11 21", stroke: "#111", "stroke-width": 8 }); put("path", { d: "M-22 58L-5 0H5L22 58M-17 41H17M-11 21H11M-17 41L11 21M17 41L-11 21", stroke: "#ffd84d", "stroke-width": 3.5 });
+      const bit = add("path", { d: "M-11 -12H11L7 2L0 14L-7 2Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 3 }), say = add("text", { "text-anchor": "middle" }), purse = add("text"), tries = add("text", { "text-anchor": "end" }), press = presses(rig, "click"); rig.ownerSVGElement.addEventListener("click", () => wake());
+      let half = 0, edge = 14, cols, cost, kind, value, seed = 4, drill = null, money = 0, left = TRIES, best = null, word = "", tone = "#fff", flash = 0, over = false, clock = 0, spent = [];
+      const Y = j => (j - (ROWS - 1) / 2) * STEP, X = i => -half + edge + i * STEP;
+      const survey = () => {
+        cols = Math.floor((2 * half - 2 * edge) / STEP) + 1; cost = new Float32Array(cols * ROWS).fill(1); money = 0; left = TRIES; over = false; spent = []; word = ""; bands.replaceChildren();
+        const r = random(seed), a = [r() * 6, r() * 6, r() * 6, r() * 6], specks = [], pinch = i => { const t = X(i) + 900; return 0.62 * Math.sin(t / 88 + a[0]) + 0.5 * Math.sin(t / 47 + a[1]); };
+        const curves = [i => -112 + 44 * pinch(i) + 9 * Math.sin(X(i) / 15), i => 40 * Math.sin(X(i) / 70 + a[2]) + 18 * Math.sin(X(i) / 23 + a[3]), i => 112 - 44 * pinch(i) + 9 * Math.sin(X(i) / 17 + 2)].map(f => range(0, cols - 1, cols - 1).map(f));
+        curves.forEach(c => { let gap = 0; c.forEach((v, i) => {
+          if (gap > 0) gap--; else if (r() < 0.035) gap = 4;
+          if (gap) return;
+          const j = Math.round(v / STEP + (ROWS - 1) / 2); for (let d = -1; d < 2; d++) if (j + d >= 0 && j + d < ROWS) cost[i * ROWS + j + d] = Math.min(cost[i * ROWS + j + d], d ? 0.35 : 0.03);
+          for (let n = 0; n < 3; n++) specks.push([X(i) + (r() - 0.5) * 7, v + normal(r) * 3]);
+        }); });
+        for (let n = 0; n < half * 0.7; n++) specks.push([(r() * 2 - 1) * (half - edge), (r() * 2 - 1) * 218]);
+        ink.setAttribute("d", dots(specks));
+        const all = range(0, cols - 1, cols - 1).map(pinch), rank = [...all].sort((p, q) => q - p), oil = rank[Math.floor(cols * 0.17)], wet = rank[Math.floor(cols * 0.36)];
+        kind = all.map(p => p >= oil ? "oil" : p >= wet ? "water" : "shale"); value = all.map(p => p >= oil ? 2 + Math.round(6 * (p - oil) / (rank[0] - oil || 1)) : 0);
+      };
+      const gush = (x, k) => {      // up out of the top of the box and down the page
+        const { over: top, k: scale, tall, at, stale } = pageLayer(ink.ownerSVGElement), [x0, y0] = at(x, -H + 8), oil = k === "oil", bits = [], spots = []; let before = performance.now(), age = 0;
+        const make = (tag, a) => { const e = document.createElementNS(NS, tag); for (const n in a) e.setAttribute(n, a[n]); top.append(e); return e; }, fill = oil ? "#241509" : "#3f8fe0", rim = oil ? "#f0a92e" : "#d3e8ff";
+        const run = t => {
+          const dt = clamp((t - before) / 1000, 0, 0.04); before = t; age += dt;
+          if (age < (oil ? 2.2 : 0.9)) for (let n = 0; n < (oil ? 4 : 2); n++) if (Math.random() < dt * 60) { const size = (4 + 8 * Math.random()) * Math.max(0.7, scale); bits.push({ e: make("path", { d: "M0 -1.5C.5 -.6 1 0 1 .5A1 1 0 1 1 -1 .5C-1 0 -.5 -.6 0 -1.5Z", fill, stroke: rim, "stroke-width": 0.16 }), x: x0 + (Math.random() - 0.5) * 12, y: y0, vx: (Math.random() - 0.5) * (oil ? 420 : 240), vy: -(oil ? 520 : 300) - 260 * Math.random(), size, stop: Math.random() < 0.3 ? y0 + Math.random() * (tall - y0) : Infinity }); }
+          for (let n = bits.length - 1; n >= 0; n--) {
+            const b = bits[n]; b.vy += 1150 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.e.setAttribute("transform", `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${(Math.atan2(b.vy, b.vx) * 57.3 - 90).toFixed(0)}) scale(${b.size.toFixed(1)})`);
+            if (b.vy > 0 && b.y > b.stop) { const w = b.size * (1 + Math.random()); spots.push({ e: make("path", { stroke: fill, "stroke-width": w * 0.7 }), pool: make("ellipse", { cx: b.x, cy: b.y, rx: w * 1.6, ry: w, fill, stroke: "none" }), x: b.x, y: b.y, run: 0, most: 20 + 70 * Math.random() }); b.e.remove(); bits.splice(n, 1); } else if (b.y > tall + 20) { b.e.remove(); bits.splice(n, 1); }
+          }
+          for (const p of spots) { p.run = Math.min(p.most, p.run + 34 * dt); p.e.setAttribute("d", `M${p.x} ${p.y}v${p.run}`); }
+          top.style.opacity = clamp((oil ? 7 : 3.5) - age, 0, 1); if (age < (oil ? 7 : 3.5) && !stale()) requestAnimationFrame(run); else top.remove();
+        };
+        requestAnimationFrame(run);
+      };
+      const strike = i => {
+        const k = kind[i]; spent.push(i); left--; money += k === "oil" ? value[i] : -1; tone = TINT[k]; flash = 2.4; word = k === "oil" ? `${value[i] > 5 ? "GUSHER! " : "Oil! "}+£${value[i]}m` : k === "water" ? "Just water. −£1m" : "Solid rock. −£1m";
+        let a = i, b = i; while (a > 0 && kind[a - 1] === k && i - a < 14) a--; while (b < cols - 1 && kind[b + 1] === k && b - i < 14) b++;
+        bands.append(add("rect", { x: X(a) - STEP / 2, y: -H, width: (b - a + 1) * STEP, height: 2 * H, fill: TINT[k], stroke: "none", opacity: k === "shale" ? 0.25 : 0.5 })); if (k !== "shale" && !still.matches) gush(X(i), k);
+        if (!left) { over = true; best = Math.max(best ?? -99, money); }
+      };
       return { home: s => [-0.12 * s.half, -66], draw(s, x, y, dt, active) {
-        const X = i => -half + edge + i * STEP, wide = s.half > 420;
-        if (half !== s.half) {
-          half = s.half; edge = wide ? 118 : 14; cols = Math.floor((2 * half - 2 * edge) / STEP) + 1; cost = new Float32Array(cols * ROWS).fill(1); was = null;
-          const r = random(4), specks = [], slow = (n, t) => 34 * Math.sin(t / 47 + n * 2) + 40 * Math.sin(t / 140 + n * 1.7), curves = [-128, 0, 126].map((c, n) => range(0, cols - 1, cols - 1).map(i => { const t = X(i); return clamp(c + slow(n, t) + 22 * Math.sin(t / 19 + n * 4), -208, 208); }));
-          curves.forEach(c => { let gap = 0; c.forEach((v, i) => {
-            if (gap > 0) gap--; else if (r() < 0.035) gap = 5;
-            if (gap) return;
-            const j = Math.round(v / STEP + (ROWS - 1) / 2); for (let d = -1; d < 2; d++) if (j + d >= 0 && j + d < ROWS) cost[i * ROWS + j + d] = Math.min(cost[i * ROWS + j + d], d ? 0.35 : 0.03);
-            for (let n = 0; n < 3; n++) specks.push([X(i) + (r() - 0.5) * 7, v + normal(r) * 3]);
-          }); });
-          for (let n = 0; n < half * 0.7; n++) specks.push([(r() * 2 - 1) * (half - edge), (r() * 2 - 1) * 218]);
-          ink.setAttribute("d", dots(specks));
-          const kinds = range(0, cols - 1, cols - 1).map(i => slow(0, X(i)) < 8 ? "shale" : slow(2, X(i)) < 6 ? "oil" : "water"); zones = [];
-          kinds.forEach((kind, i) => { const z = zones[zones.length - 1]; if (z && (z.kind === kind || i - z.a < 5)) { if (i - z.a < 5 && z.kind !== kind && i - z.a < 3) z.kind = kind; z.b = i; } else zones.push({ kind, a: i, b: i }); });
-          zones = zones.reduce((l, z) => { const p = l[l.length - 1]; if (p && p.kind === z.kind) p.b = z.b; else l.push(z); return l; }, []);
-          bands.replaceChildren(); for (const z of zones) if (tints[z.kind]) { z.e = add("rect", { x: X(z.a) - STEP / 2, y: -H, width: (z.b - z.a + 1) * STEP, height: 2 * H, fill: tints[z.kind], stroke: "none", opacity: 0 }); bands.append(z.e); }
-        }
-        const pi = clamp(Math.round((x + half - edge) / STEP), 0, cols - 1), pj = clamp(Math.round(y / STEP + (ROWS - 1) / 2), 0, ROWS - 1);
+        const wide = s.half > 420; clock += dt; flash = Math.max(0, flash - dt);
+        if (half !== s.half) { half = s.half; edge = wide ? 118 : 14; press.length = 0; drill = null; survey(); }
+        const column = v => clamp(Math.round((v + half - edge) / STEP), 0, cols - 1);
+        while (press.length) { const p = press.shift(); if (drill) continue; if (over) { if (flash < 1.4) { seed = Date.now() | 0; survey(); flash = 0; } continue; } drill = { i: column(p[0]), t: 0 }; word = ""; if (still.matches) drill.t = 1; }
+        if (drill) { drill.t += dt / 1.1; if (drill.t >= 1) { strike(drill.i); drill = null; } }
+        const pi = column(x), pj = clamp(Math.round(y / STEP + (ROWS - 1) / 2), 0, ROWS - 1);
         const sweep = (from, to, dir) => {      // cheapest way from the cursor's column out to one edge
           const back = []; let best = new Float32Array(ROWS).fill(1e9); best[pj] = 0;
           for (let i = from + dir; dir > 0 ? i <= to : i >= to; i += dir) {
@@ -803,17 +881,15 @@
         };
         const route = [...sweep(pi, 0, -1), [X(pi), Y(pj)], ...sweep(pi, cols - 1, 1).reverse()];
         path.setAttribute("d", line(route.map((p, i) => i && i < route.length - 1 && p[0] !== X(pi) ? [p[0], (route[i - 1][1] + 2 * p[1] + route[i + 1][1]) / 4] : p)));
-        pin.setAttribute("d", dots([[X(pi), Y(pj)]])); hole.setAttribute("d", dots([[X(pi), Y(pj)]]));
-        const here = zones.find(z => pi >= z.a && pi <= z.b), a = active && was !== null ? Math.min(was, pi) : pi, b = active && was !== null ? Math.max(was, pi) : pi; was = pi; let easing = false;
-        for (const z of zones) {
-          if (z.a <= b && z.b >= a) z.found = true; if (!z.e) continue;
-          const want = z === here ? 0.62 : z.found ? 0.26 : 0; z.on = still.matches ? want : (z.on || 0) + (want - (z.on || 0)) * (dt ? 1 - Math.exp(-9 * dt) : 1); if (Math.abs(z.on - want) > 0.01) easing = true; z.e.setAttribute("opacity", z.on.toFixed(3));
-        }
-        const tint = tints[here.kind] || "#111"; pin.setAttribute("stroke", tints[here.kind] || "#fff"); 
-        const oil = zones.filter(z => z.kind === "oil"), found = oil.filter(z => z.found).length;
-        say.textContent = { oil: "pay zone: oil!", water: "just water", shale: "just shale" }[here.kind]; say.setAttribute("style", OVER + `font-size:${wide ? 28 : 21}px`); say.setAttribute("x", clamp(X(pi), -half + 95, half - 95)); say.setAttribute("y", Y(pj) + (Y(pj) > 150 ? -28 : 46));
-        tally.textContent = found === oil.length ? "you found all the oil" : `oil found ${found} of ${oil.length}`; tally.setAttribute("style", OVER + `font-size:${wide ? 24 : 18}px`);
-        return easing;
+        pin.setAttribute("d", dots([[X(pi), Y(pj)]])); eye.setAttribute("d", dots([[X(pi), Y(pj)]]));
+        const u = drill ? Math.min(1, drill.t) : 0, dx = X(drill ? drill.i : pi) + (drill ? 2.5 * Math.sin(clock * 90) : 0), top = -H + 58, deep = drill ? top + u * (2 * H - 74) : top;
+        rig.setAttribute("transform", `translate(${dx} ${-H + 2})`); bit.setAttribute("transform", `translate(${dx} ${deep}) scale(${drill ? Math.cos(clock * 40) * 0.35 + 0.8 : 1} 1)`); for (const e of [rig, bit]) e.setAttribute("opacity", over && !flash ? 0.35 : 1);
+        hole.setAttribute("d", (drill ? `M${dx} ${top}V${deep}` : "") + spent.map(i => `M${X(i)} ${-H}V${H}`).join("") || "M0 0"); hole.setAttribute("opacity", drill || spent.length ? 0.9 : 0);
+        const big = wide ? 1 : 0.68, sum = v => `${v < 0 ? "−" : ""}£${Math.abs(v)}m`, text = drill ? "drilling…" : flash ? word : over ? `You ${money < 0 ? "lost" : "made"} £${Math.abs(money)}m. ${best > money ? `Best ${sum(best)}. ` : ""}Click for a new field` : !spent.length ? wide ? "Oil hides where the top and bottom lines pinch. Click to drill" : "Oil hides where the lines pinch" : "";
+        say.textContent = text; say.setAttribute("y", flash && !drill ? 14 : 208); say.setAttribute("style", OVER + `font-size:${(flash && !drill ? 44 : 23) * big}px;fill:${flash && !drill ? tone === TINT.shale ? "#ddd" : tone : "#fff"}`);
+        purse.textContent = sum(money); purse.setAttribute("x", wide ? 16 - half : 12 - half); purse.setAttribute("y", -194); purse.setAttribute("style", OVER + `font-size:${32 * big}px;fill:${money < 0 ? "#ff8a7d" : "#fff"}`);
+        tries.textContent = over ? "" : `${left} drill${left === 1 ? "" : "s"} left`; tries.setAttribute("x", wide ? half - 16 : half - 12); tries.setAttribute("y", -194); tries.setAttribute("style", OVER + `font-size:${24 * big}px`);
+        return !!drill || flash > 0;
       } };
     },
 
