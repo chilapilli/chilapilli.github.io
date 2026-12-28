@@ -450,8 +450,8 @@
             const d = b.at - c.s;
             if (c.type === "protest" && Math.abs(d) < 80) v *= 0.18;
             else if (c.type === "diversion" && Math.abs(d) < REACH) { const p = place(b.i, b.at - 1, list), q = place(b.i, b.at + 1, list); v *= 1.1 / Math.hypot(q[0] - p[0], q[1] - p[1]); }
-            else if (c.type === "collision") { if (d > -44 && d < 0 && !b.past) { v = 0; b.hold = (b.hold || 0) + dt; if (b.hold > 8) { b.past = true; b.hold = 0; } } else if (Math.abs(d) > 60) b.past = false; }
-            else if (c.type === "roadworks" && d > -46 && d < -34 && now % 12 < 9) v = 0;
+            else if (c.type === "collision") { if (d > -44 && d < 0 && b.past !== c) { v = 0; b.hold = (b.hold || 0) + dt; if (b.hold > 8) { b.past = c; b.hold = 0; } } else if (Math.abs(d) > 60 && b.past === c) b.past = null; }
+            else if (c.type === "roadworks" && d > -46 && d < -34 && (now + c.late) % 12 < 9) v = 0;
           }
           for (const o of fleet) if (o !== b && o.i === b.i) v = Math.min(v, Math.max(0, ((o.at - b.at + long) % long - 60 * zoom) * 2));
           const was = b.at; b.at += v * dt; b.v = v;
@@ -481,15 +481,18 @@
         roadworks: g => { put(g, "path", { d: "M-20 14L0 -22L20 14Z", fill: "#fff", stroke: "#c8372d", "stroke-width": 6 }); put(g, "path", { d: "M-2 -5h0M-2 1L3 7M-2 1L-6 9M-1 2L6 2", stroke: "#111", "stroke-width": 3 }); put(g, "rect", { x: -50, y: -30, width: 17, height: 32, rx: 3, fill: "#111", "stroke-width": 2 }); const red = put(g, "circle", { cx: -41.5, cy: -21, r: 5.5, stroke: "none" }), green = put(g, "circle", { cx: -41.5, cy: -7, r: 5.5, stroke: "none" }); return t => { const stop = t % 12 < 9; red.setAttribute("fill", stop ? "#ff4b3e" : "#421"); green.setAttribute("fill", stop ? "#142" : "#4bdc6a"); }; }
       };
       const legal = (i, s) => clamp(s, 34 - routes[i].end, routes[i].end - 34);
-      const start = type => {      // drop it on your road, between the next bus and you
-        const i = near[2], goal = routes[i].way * near[3], long = routes[i].long, next = Math.min(...buses.filter(b => b.i === i).map(b => (goal - b.at + long) % long).filter(d => d > 150), 900), least = { diversion: REACH + 12, protest: 100, collision: 62, roadworks: 66 }[type];
-        const ideal = goal - Math.max(least, next * 0.45), mine = trouble.filter(c => c.i === i), room = a => Math.min(110, ...mine.map(c => Math.abs(c.s - a))), end = routes[i].end - 34;
-        const s = range(-end, end, 60).filter(a => Math.abs(a - goal) >= least).sort((a, b) => room(b) - room(a) || Math.abs(a - ideal) - Math.abs(b - ideal))[0] ?? ideal;
-        const g = put(troubles, "g", {}); trouble.push({ type, i, s: legal(i, s), g, move: paint[type](g) });
+      const MOST = 3, label = b => b.dataset.name ||= b.textContent;
+      const tally = () => buttons.forEach(b => { const t = b.dataset.t, n = trouble.filter(c => c.type === t).length, name = label(b); if (t === "strike") b.setAttribute("aria-pressed", strike); else if (t !== "clear") { b.classList.toggle("on", n > 0); b.textContent = n > 1 ? `${name} \u00d7${n}` : name; b.setAttribute("aria-disabled", n >= MOST); } });
+      const clear = () => { trouble.forEach(c => c.g.remove()); trouble = []; strike = false; held = null; tally(); };
+      const start = type => {      // drop it on your road, between the next bus and you, or on another road once yours is full
+        if (trouble.filter(c => c.type === type).length >= MOST) return;
+        const mine = near[2], goal = routes[mine].way * near[3], long = routes[mine].long, next = Math.min(...buses.filter(b => b.i === mine).map(b => (goal - b.at + long) % long).filter(d => d > 150), 900), least = { diversion: REACH + 12, protest: 100, collision: 62, roadworks: 66 }[type], ideal = goal - Math.max(least, next * 0.45);
+        const spots = routes.flatMap((q, i) => q.f(0)[1] > 300 ? [] : range(34 - q.end, q.end - 34, 60).filter(a => i !== mine || Math.abs(a - goal) >= least).map(a => { const p = q.f(q.way * a); return { i, a, room: Math.min(105 * zoom, ...trouble.map(c => { const o = routes[c.i].f(routes[c.i].way * c.s); return Math.hypot(o[0] - p[0], o[1] - p[1]); })), off: i === mine ? Math.abs(a - ideal) : 1e4 + Math.hypot(p[0] - near[0], p[1] - near[1]) }; }));
+        const fits = spots.filter(p => p.room >= 74 * zoom), best = (fits.length ? fits : spots).sort((a, b) => fits.length ? (a.i !== mine) - (b.i !== mine) || b.room - a.room || a.off - b.off : b.room - a.room)[0];
+        const g = put(troubles, "g", {}); trouble.push({ type, i: best.i, s: best.a, g, move: paint[type](g), late: 4.3 * trouble.filter(c => c.type === type).length }); tally();
       };
       buttons.forEach(b => b.addEventListener("click", () => {
-        const type = b.dataset.t, on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on);
-        if (type === "strike") strike = on; else if (on) start(type); else { trouble.find(c => c.type === type).g.remove(); trouble = trouble.filter(c => c.type !== type); }
+        const type = b.dataset.t; if (type === "clear") clear(); else if (type === "strike") { strike = !strike; tally(); } else start(type);
         due = 0; wake();
       }));
       const where = e => { const q = svg.getBoundingClientRect(); return [((e.clientX - q.left) / q.width * 2 - 1) * half, ((e.clientY - q.top) / q.height * 2 - 1) * H]; };
@@ -507,14 +510,14 @@
           let id = 0; buses = routes.flatMap((q, i) => { if (q.f(0)[1] > 300) return []; const n = Math.max(2, Math.round(q.long / 330)); return Array.from({ length: n }, (_, k) => ({ id: id++, i, at: (k + 0.35 + 0.13 * i % 0.4) * q.long / n - q.end - 40, v: 0, dwell: 0, line: LINES[(i * 2 + k % 2) % LINES.length] })); }).slice(0, cabs.length);
           points = routes.flatMap(({ f, end }, i) => { const out = []; for (let u = -end + 24 + i * 7 % 30; u < end - 14; u += 70 * zoom) { const p = f(u); if (Math.abs(p[0]) < half - 10 && Math.abs(p[1]) < 220) out.push([p[0], p[1], i, u]); } return out; });
           halts = routes.map((q, i) => points.filter(p => p[2] === i).map(p => q.way * p[3])); tree = build(points, -half, -H, half, H); { const q = points.filter(p => p[2] === 1).sort((a, b) => Math.abs(a[0] + 0.3 * half) - Math.abs(b[0] + 0.3 * half))[0]; me = [q[0] + 8, q[1] + 32]; }
-          trouble.forEach(c => c.g.remove()); trouble = []; strike = false; buttons.forEach(b => b.setAttribute("aria-pressed", false)); find();
+          clear(); find();
           road.setAttribute("d", routes.map(({ f, end }) => line(range(-end - 10, end + 10, 90).map(f))).join("")); boxes.setAttribute("d", leaves(tree).map(n => rect(n.box)).join("")); all.setAttribute("d", dots(points)); all.setAttribute("stroke-width", 7 * zoom); ring.setAttribute("r", 12 * zoom); you.setAttribute("r", 11 * zoom); here.setAttribute("style", OVER + `font-size:${20 * zoom}px`);
         }
         if (dt && !still.matches) { time += dt; step(buses, trouble, strike, dt, time); }
         due -= dt; if (due <= 0) { board(); due = 0.35; }
         looked.setAttribute("d", seen.map(rect).join("")); walk.setAttribute("d", line([me, near])); ring.setAttribute("cx", near[0]); ring.setAttribute("cy", near[1]); you.setAttribute("cx", me[0]); you.setAttribute("cy", me[1]);
-        const turn = trouble.find(c => c.type === "diversion"); detour.setAttribute("d", turn ? line(range(-REACH, REACH, 30).map(d => place(turn.i, turn.s + d, trouble))) : "M0 0"); detour.setAttribute("opacity", turn ? 1 : 0);
-        for (const c of trouble) { const p = routes[c.i].f(routes[c.i].way * c.s); c.g.setAttribute("transform", `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)}) scale(${zoom * (held === c ? 1.15 : 1)})`); c.move(time); }
+        const turns = trouble.filter(c => c.type === "diversion"); detour.setAttribute("d", turns.map(c => line(range(-REACH, REACH, 30).map(d => place(c.i, c.s + d, trouble)))).join("") || "M0 0"); detour.setAttribute("opacity", turns.length ? 1 : 0);
+        for (const c of trouble) { const p = routes[c.i].f(routes[c.i].way * c.s); c.g.setAttribute("transform", `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)}) scale(${zoom * (held === c ? 1.15 : 1)})`); c.move(time + c.late); }
         const goal = routes[near[2]].way * near[3]; let arrived = false;
         cabs.forEach((e, n) => {
           const b = buses[n]; if (!b) { e.g.setAttribute("opacity", 0); return; } if (b.dwell > 0 && b.i === near[2] && Math.abs(b.at - goal) < 0.01) arrived = true;
