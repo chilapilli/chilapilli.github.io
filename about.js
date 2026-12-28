@@ -51,19 +51,20 @@
   ].map(c => c.split(" ").map(p => p.split(",").map(Number)));
 
   const KINDS = {
-    /* A globe seen from far away, with the great circle from Hong Kong to London. The cursor is a storm cloud:
+    /* A globe seen from far away, with the great circle from Hong Kong to Luton. The cursor is a storm cloud:
        the plane follows the route, but steers away from the cloud and loops the loop if it gets caught.
-       Chase it for too long and the tank runs dry: it falls out of the sky and has a little cry. */
+       Chase it for too long and the tank runs dry: it falls out of the sky and has a little cry.
+       It also cries if it lands, because then it is in Luton. */
     flight(add) {
       const D = Math.PI / 180, unit = ([a, b]) => [Math.cos(b * D) * Math.cos(a * D), Math.cos(b * D) * Math.sin(a * D), Math.sin(b * D)];
-      const p = unit([114.17, 22.3]), q = unit([-0.13, 51.5]), whole = Math.acos(p[0] * q[0] + p[1] * q[1] + p[2] * q[2]);
+      const p = unit([114.17, 22.3]), q = unit([-0.37, 51.87]), whole = Math.acos(p[0] * q[0] + p[1] * q[1] + p[2] * q[2]);
       const great = range(0, 1, 100).map(t => { const a = Math.sin((1 - t) * whole) / Math.sin(whole), b = Math.sin(t * whole) / Math.sin(whole); return [0, 1, 2].map(i => a * p[i] + b * q[i]); });
       const grid = [...range(-180, 160, 17).map(a => range(-80, 80, 32).map(b => unit([a, b]))), ...range(-60, 80, 7).map(b => range(-180, 180, 72).map(a => unit([a, b])))];
       const finer = c => c.flatMap((u, i) => { const v = c[(i + 1) % c.length], n = Math.max(1, Math.ceil(Math.hypot(u[0] - v[0], u[1] - v[1]) / 5)); return range(0, n - 1, Math.max(1, n - 1)).slice(0, n).map(k => unit([u[0] + (v[0] - u[0]) * k / n, u[1] + (v[1] - u[1]) * k / n])); });
       const coasts = COASTS.map(finer);
       const rim = add("circle", { "stroke-width": 2 }), lines = add("path", { "stroke-width": 1, opacity: 0.35 }), land = add("path", { class: "tint", "fill-rule": "evenodd" }), shore = add("path", { "stroke-width": 1.2, opacity: 0.8 });
       const route = add("path", { "stroke-width": 2.6, "stroke-dasharray": "2 9" }), trail = add("path", { "stroke-width": 4 }), ends = add("path", { "stroke-width": 16 });
-      const names = ["Hong Kong", "UK"].map(t => { const e = add("text"); e.textContent = t; return e; });
+      const names = ["Hong Kong", "Luton"].map(t => { const e = add("text"); e.textContent = t; return e; });
       const plane = add("path", { class: "ball", d: "M27 0C27 -4 22 -5 17 -5L6 -5L-6 -25L-12 -25L-6 -5L-17 -5L-23 -12L-27 -12L-24 0L-27 12L-23 12L-17 5L-6 5L-12 25L-6 25L6 5L17 5C22 5 27 4 27 0Z" });
       const storm = add("g"), bolt = add("path", { d: "M4 16L-10 38H1L-6 58L16 31H5L13 16Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 2.5 }), cloud = add("path", { d: "M-34 20C-54 20 -54 -6 -36 -8C-36 -30 -8 -36 2 -20C16 -32 38 -20 34 -4C52 -4 52 20 34 20Z", fill: "#aeb4bd", stroke: "#111", "stroke-width": 3 });
       const face = add("path", { d: "M-15 -4L-7 0M15 -4L7 0M-10 5h0M10 5h0M-6 14Q0 9 6 14", stroke: "#111", "stroke-width": 3 }); storm.append(bolt, cloud, face);
@@ -76,7 +77,7 @@
       on("path", { d: "M-8 -26L6 -12M6 -26L-8 -12", stroke: "#f0c9a4", "stroke-width": 7 });
       const tears = [18, 45].map(x => { const e = on("path", { d: "M0 -7C3 -2 5 0 5 3A5 5 0 0 1 -5 3C-5 0 -3 -2 0 -7Z", fill: "#5ab1ff", "stroke-width": 1.5 }); return { e, x }; });
       const gauge = add("path", { "stroke-width": 9, opacity: 0.25 }), tank = add("path", { "stroke-width": 9 }), fuel = add("text"); fuel.textContent = "fuel";
-      const TANK = 14000; let again = 0, cloudAt = null, chased = false, half = 0, path, km, at, head, been, flown, loop, landed = 0, clock = 0, fall = null, crashed = 0, puff = 0;
+      const TANK = 14000; let again = 0, cloudAt = null, chased = false, half = 0, path, km, at, head, been, flown, loop, landed = 0, clock = 0, fall = null, crashed = 0, puff = 0, arrival = "";
       const depart = () => { at = [...path[0]]; head = Math.atan2(path[6][1] - at[1], path[6][0] - at[0]); been = [[...at]]; flown = loop = 0; fall = null; crashed = 0; chased = false; };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
         const wide = s.half > 420;
@@ -93,7 +94,7 @@
           shore.setAttribute("d", coasts.map(c => front([...c, c[0]])).join(""));
           path = great.map(v => see(v).slice(0, 2)); route.setAttribute("d", line(path)); ends.setAttribute("d", dots([path[0], path[100]]));
           km = 9640 / path.reduce((n, v, i) => i ? n + Math.hypot(v[0] - path[i - 1][0], v[1] - path[i - 1][1]) : 0, 0);
-          names.forEach((e, n) => { const c = path[n * 100]; e.setAttribute("text-anchor", n ? "end" : wide ? "start" : "middle"); e.setAttribute("x", n ? Math.max(c[0] - 16, 44 - half) : wide ? c[0] + 18 : clamp(c[0], 74 - half, half - 74)); e.setAttribute("y", c[1] + (n ? 8 : wide ? 24 : 34)); });
+          names.forEach((e, n) => { const c = path[n * 100]; e.setAttribute("text-anchor", n ? "end" : wide ? "start" : "middle"); e.setAttribute("x", n ? Math.max(c[0] - 16, 66 - half) : wide ? c[0] + 18 : clamp(c[0], 74 - half, half - 74)); e.setAttribute("y", c[1] + (n ? 8 : wide ? 24 : 34)); });
           depart(); if (still.matches) { at = [...path[45]]; been = path.slice(0, 46); head = Math.atan2(path[46][1] - at[1], path[46][0] - at[0]); }
         }
         const k = wide ? 1 : 0.68, thumb = !!s.touch, puffy = thumb ? 1.3 : k;
@@ -120,19 +121,19 @@
             if (flown > TANK) { head = Math.atan2(Math.sin(head), Math.cos(head)); if (head < -Math.PI / 2) head += 2 * Math.PI; fall = { v: -60, x: Math.cos(head) * 80 * k }; loop = 0; }
             if (far < 34 * puffy && loop <= 0 && clock > again) { loop = 1; again = clock + 2.4; } if (loop > 0) loop -= dt / 0.7;
             const last = been[been.length - 1]; if (Math.hypot(at[0] - last[0], at[1] - last[1]) > 4) been.push([...at]); if (been.length > 900) been.shift();
-            if (Math.hypot(at[0] - path[100][0], at[1] - path[100][1]) < 16 * k) { landed = 2.8; at = [...path[100]]; fall = null; }
+            if (Math.hypot(at[0] - path[100][0], at[1] - path[100][1]) < 16 * k) { landed = 4.5; at = [...path[100]]; fall = null; const extra = flown > 10300 ? [`${(Math.round((flown - 9640) / 100) * 100).toLocaleString("en-GB")} km out of the way, for Luton`] : ["We’ve landed. It’s Luton", "Welcome to Luton. Sorry", "The ticket said London. This is Luton"]; arrival = extra[Math.floor(Math.random() * extra.length)]; }
           }
         }
         trail.setAttribute("d", line([...been, at]));
         const roll = loop > 0 ? 1 - loop : 0, big = (wide ? 1.15 : 0.85) * (1 + 0.55 * Math.sin(Math.PI * roll));
         plane.setAttribute("transform", `translate(${at[0]} ${at[1]}) rotate(${head / D + 360 * roll}) scale(${big} ${big * (roll ? Math.cos(2 * Math.PI * roll) : 1)})`);
-        const down = crashed > 0, t = 4.5 - crashed, left = clamp(1 - flown / TANK, 0, 1), low = left < 0.15; plane.setAttribute("opacity", down ? 0 : 1); sad.setAttribute("opacity", down ? 1 : 0);
-        if (down) { const jolt = Math.exp(-5 * t) * Math.cos(t * 22), sob = 1 + 0.03 * Math.sin(t * 11); sad.setAttribute("transform", `translate(${at[0]} ${at[1] + 8}) rotate(${9 + 12 * jolt}) scale(${1.15 * k * (1 + 0.2 * jolt)} ${1.15 * k * (sob - 0.25 * jolt)})`); lip.setAttribute("d", `M24 19Q${33 + 1.5 * Math.sin(t * 14)} 9 42 19`); tears.forEach((q, n) => { const u = (t * 0.9 + n * 0.5) % 1; q.e.setAttribute("transform", `translate(${q.x} ${4 + 34 * u * u}) scale(${Math.min(1, u * 5)})`); }); }
+        const luton = landed > 0 && !crashed, down = crashed > 0 || luton, t = 4.5 - (luton ? landed : crashed), left = clamp(1 - flown / TANK, 0, 1), low = left < 0.15; plane.setAttribute("opacity", down ? 0 : 1); sad.setAttribute("opacity", down ? 1 : 0);
+        if (down) { const jolt = luton ? 0 : Math.exp(-5 * t) * Math.cos(t * 22), grow = luton ? Math.min(1, t * 4) : 1, sob = 1 + 0.03 * Math.sin(t * 11); sad.setAttribute("transform", `translate(${at[0] + (luton ? 84 * k : 0)} ${at[1] + 8}) rotate(${luton ? 0 : 9 + 12 * jolt}) scale(${1.15 * k * grow * (1 + 0.2 * jolt)} ${1.15 * k * grow * (sob - 0.25 * jolt)})`); lip.setAttribute("d", `M24 19Q${33 + 1.5 * Math.sin(t * 14)} 9 42 19`); tears.forEach((q, n) => { const u = (t * 0.9 + n * 0.5) % 1; q.e.setAttribute("transform", `translate(${q.x} ${4 + 34 * u * u}) scale(${Math.min(1, u * 5)})`); }); }
         puffs.forEach(p => { p.e.setAttribute("opacity", p.age < 1.3 ? 0.75 * (1 - p.age / 1.3) : 0); p.e.setAttribute("cx", p.x + 10 * Math.sin(p.age * 3 + p.x)); p.e.setAttribute("cy", p.y - 48 * p.age); p.e.setAttribute("r", (6 + 17 * p.age) * k); });
         const gl = (wide ? 28 : 14) - half, gw = wide ? 150 : 84, ink = low ? "#ff5b4a" : "#ffd84d"; fuel.setAttribute("x", gl - 4); fuel.setAttribute("y", -194); fuel.setAttribute("style", `stroke:#111;stroke-width:7px;paint-order:stroke;font-size:${wide ? 21 : 18}px`); gauge.setAttribute("d", `M${gl} -178h${gw}`); tank.setAttribute("d", `M${gl} -178h${Math.max(0.1, gw * left)}`); tank.setAttribute("stroke", ink); tank.setAttribute("opacity", low && left && Math.sin(clock * 12) < -0.3 ? 0.3 : 1);
         storm.setAttribute("opacity", there ? 1 : 0); storm.setAttribute("transform", `translate(${c[0]} ${c[1]}) scale(${puffy})`); bolt.setAttribute("opacity", near > 0.3 && Math.sin(clock * 26) > -0.2 ? 1 : 0);
         const trip = v => (Math.round(v / 100) * 100).toLocaleString("en-GB");
-        say.textContent = down ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? flown > 10300 ? `Made it. ${trip(flown - 9640)} km further than planned` : "Landed, right on time" : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : chased && flown > 0.5 * TANK ? "This is your captain. We’re a bit lost" : there ? `${trip(flown)} km flown` : "";
+        say.textContent = crashed > 0 ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? arrival : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : chased && flown > 0.5 * TANK ? "This is your captain. We’re a bit lost" : there ? `${trip(flown)} km flown` : "";
         return !still.matches;
       } };
     },
@@ -479,7 +480,7 @@
         const i = near[2], goal = routes[i].way * near[3], shut = closed(i, goal, trouble), now = forecast(trouble, strike), usual = forecast([], false), list = shut ? [] : now.filter(b => b.eta !== null || true).sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999));
         put_(head, shut ? "Your stop is closed" : "Your stop"); put_(head.nextElementSibling, `found by checking ${checked} of ${points.length}`);
         const jam = Object.keys(paint).some(t => trouble.filter(c => c.type === t).length >= 12);      // twelve of anything and the board gives up
-        if (!jam) stuckAt = 0; else if (!stuckAt) { stuckAt = time || 1; fed = (fed + 1) % JOKES.length; } else if (time - stuckAt > 6) { stuckAt = time; fed = (fed + 1) % JOKES.length; }
+        if (!jam) stuckAt = 0; else if (!stuckAt) { stuckAt = time || 1; fed = (fed + 1) % JOKES.length; } else if (time - stuckAt > 3) { stuckAt = time; fed = (fed + 1) % JOKES.length; }
         more.hidden = !jam; more.parentNode.classList.toggle("jam", jam);
         if (jam) { put_(head, "Your stop has given up"); put_(head.nextElementSibling, "sorry about this"); }
         rows.forEach((r, n) => {
@@ -531,7 +532,7 @@
           road.setAttribute("d", routes.map(({ f, end }) => line(range(-end - 10, end + 10, 90).map(f))).join("")); boxes.setAttribute("d", leaves(tree).map(n => rect(n.box)).join("")); all.setAttribute("d", dots(points)); all.setAttribute("stroke-width", 7 * zoom); ring.setAttribute("r", 12 * zoom); you.setAttribute("r", 11 * zoom); here.setAttribute("style", OVER + `font-size:${20 * zoom}px`);
         }
         if (dt && !still.matches) { time += dt; step(buses, trouble, strike, dt, time); }
-        if (stuckAt) { const u = still.matches ? 1 : (time - stuckAt) / 6; if (u > 1) due = 0; marks.forEach((m, n) => m.style.setProperty("--f", `${n < fed ? 100 : n > fed ? 0 : 100 * clamp(u, 0, 1)}%`)); }
+        if (stuckAt) { const u = still.matches ? 1 : (time - stuckAt) / 3; if (u > 1) due = 0; marks.forEach((m, n) => m.style.setProperty("--f", `${n < fed ? 100 : n > fed ? 0 : 100 * clamp(u, 0, 1)}%`)); }
         due -= dt; if (due <= 0) { const t = performance.now(); board(); due = Math.max(0.35, (performance.now() - t) / 100); }
         looked.setAttribute("d", seen.map(rect).join("")); walk.setAttribute("d", line([me, near])); ring.setAttribute("cx", near[0]); ring.setAttribute("cy", near[1]); you.setAttribute("cx", me[0]); you.setAttribute("cy", me[1]);
         if (moved) {
@@ -972,16 +973,53 @@
 
     /* Drilling for oil. The line through the ball is dynamic programming: the cheapest left-to-right path over the ink.
        The outer curves pinch together over the best rock, so the oil is under one of the narrowest places.
-       A dry hole gives the distance to the oil but not the side. Two different holes always pin it down, so three goes are enough. */
+       Every miss buys another clue about the plot number. Each clue is picked to leave about 8, then 3, then 1 plot, so three goes are enough. */
     wells(add, box, wake) {
       const STEP = 7, ROWS = 63, REACH = 5, TINT = { oil: "#f0a92e", water: "#3f8fe0", shale: "#8b8580" }, OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;", TRIES = 3;
       const bands = add("g"), hover = add("rect", { y: -H, height: 2 * H, fill: "#fff", stroke: "none", opacity: 0.1 }), ink = add("path", { "stroke-width": 3.6, opacity: 0.6 }), path = add("path", { "stroke-width": 6 }), hole = add("path", { "stroke-width": 9, stroke: "#c9c9c9", "stroke-dasharray": "7 5", "stroke-linecap": "butt" }), pin = add("path", { "stroke-width": 24 }), eye = add("path", { "stroke-width": 13, class: "hollow" });
       const rig = add("g"), put = (tag, a) => { const e = add(tag, a); rig.append(e); return e; }; put("path", { d: "M-22 58L-5 0H5L22 58M-17 41H17M-11 21H11M-17 41L11 21M17 41L-11 21", stroke: "#111", "stroke-width": 8 }); put("path", { d: "M-22 58L-5 0H5L22 58M-17 41H17M-11 21H11M-17 41L11 21M17 41L-11 21", stroke: "#ffd84d", "stroke-width": 3.5 });
-      const bit = add("path", { d: "M-11 -12H11L7 2L0 14L-7 2Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 3 }), say = add("text", { "text-anchor": "middle" }), hint = add("text", { "text-anchor": "middle" }), marks = range(1, 20, 19).map(n => { const e = add("text", { "text-anchor": "middle", y: 222 }); e.textContent = n; return e; }), clues = range(1, 3, 2).map(() => add("text", { "text-anchor": "middle" })), purse = add("text"), tries = add("text", { "text-anchor": "end" }), press = presses(rig, "click"); rig.ownerSVGElement.addEventListener("click", () => wake());
-      let half = 0, edge = 14, cols, cost, kind, plots, oil, drill = null, money = 0, left = TRIES, word = "", tone = "#fff", flash = 0, over = false, won = false, clock = 0, spent = [], seed = 4;
+      const bit = add("path", { d: "M-11 -12H11L7 2L0 14L-7 2Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 3 }), say = add("text", { "text-anchor": "middle" }), hint = add("text", { "text-anchor": "middle" }), marks = range(1, 20, 19).map(n => { const e = add("text", { "text-anchor": "middle", y: 222 }); e.textContent = n; return e; }), clues = range(1, 2, 1).map(() => add("text", { "text-anchor": "middle" })), loot = add("g"), purse = add("text"), tries = add("text", { "text-anchor": "end" }), press = presses(rig, "click"); rig.ownerSVGElement.addEventListener("click", () => wake());
+      let half = 0, edge = 14, cols, cost, kind, plots, oil, drill = null, money = 0, left = TRIES, word = "", tone = "#fff", flash = 0, over = false, won = false, clock = 0, spent = [], seed = 4, told = [], maybe = [], used = [], pinched = [], found = [], items = [], ending = "", again = "";
+      const pickOne = a => a[Math.floor(Math.random() * a.length)], factors = n => Array.from({ length: n }, (_, i) => i + 1).filter(d => n % d === 0).length;
+      const hcf = (a, b) => b ? hcf(b, a % b) : a, coprime = n => Array.from({ length: n }, (_, i) => i + 1).filter(d => hcf(d, n) === 1).length;
+      const askAbout = (n, last) => {      // every true thing worth saying about plot n: [kind of clue, test, words]
+        const out = [], yes = (type, test, a, b) => out.push(test(n) ? [type, test, a] : [type, m => !test(m), b]), prime = m => m > 1 && factors(m) === 2, sum = m => [...String(m)].reduce((a, d) => a + +d, 0);
+        yes("pinch", m => pinched.includes(m - 1), "The lines pinch together right above it", "The lines don’t pinch together above it");
+        yes("odd", m => m % 2 === 1, "It’s an odd number. Odd place for oil", "It’s an even number. Even my dogs know that");
+        yes("prime", prime, "It’s a prime number. Obviously", "It’s not a prime number. Shame");
+        yes("three", m => m % 3 === 0, "It divides by 3", "It doesn’t divide by 3. I tried");
+        yes("one", m => String(m).includes("1"), "There’s a 1 in the number", "There’s no 1 in the number");
+        if ([1, 2, 3, 5, 8, 13].includes(n)) out.push(["fib", m => [1, 2, 3, 5, 8, 13].includes(m), "It’s a Fibonacci number. The rabbits told me"]);
+        for (const d of [4, 5, 7]) out.push(["mod", m => m % d === n % d, n % d ? `Divide it by ${d} and you get ${n % d} left over` : `It divides by ${d}. Lovely`]);
+        out.push(["factors", m => factors(m) === factors(n), factors(n) === 1 ? "It only has one factor. Lonely" : `It has exactly ${factors(n)} factors`], ["sum", m => sum(m) === sum(n), `Its digits add up to ${sum(n)}`]);
+        for (const c of [5, 8, 11, 14]) if (c < plots - 1) yes("size", m => m > c, `A pigeon landed on it. It’s past ${c}`, `It’s ${c} or lower. The pigeon was wrong`);
+        /* The hard ones: A-level first, then first year. */
+        const hard = (type, test, a, b) => { if (test(n)) out.push([type, test, a, true]); else if (b) out.push([type, m => !test(m), b, true]); }, only = m => m === n, other = pickOne(range(1, plots, plots - 1).filter(m => m !== n)), zeros = m => Math.floor(m / 5), turn = n % 4;
+        hard("root", m => m === n || m === other, `It’s a root of x² − ${n + other}x + ${n * other} = 0`);
+        hard("calc", only, pickOne([`Integrate 2x from 0 to it and you get ${n * n}`, `The gradient of x³ there is ${3 * n * n}`, `Integrate 3x² from 0 to it and you get ${n ** 3}`]));
+        hard("series", only, `1 + 2 + 3 + … up to it makes ${n * (n + 1) / 2}`);
+        hard("mod", m => m % 4 === turn, pickOne([`i to that power is ${["1", "i", "−1", "−i"][turn]}`, ...(turn % 2 ? [`sin(π/2 × it) is ${turn === 1 ? "1" : "−1"}`] : [`cos(π/2 × it) is ${turn ? "−1" : "1"}`])]));
+        hard("log", m => m > 7, "Its natural log is bigger than 2", "Its natural log is less than 2");
+        hard("zeros", m => zeros(m) === zeros(n), zeros(n) ? `Its factorial ends in exactly ${["", "one zero", "two zeros", "three zeros", "four zeros"][zeros(n)]}` : "Its factorial doesn’t end in a zero");
+        hard("odd", m => m % 2 === 1, "Real antisymmetric matrices that size are never invertible", "Some real antisymmetric matrices that size are invertible");
+        hard("group", m => [1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 19].includes(m), "Every group of that order is abelian", "There’s a non-abelian group of that order");
+        hard("cyclic", m => [1, 2, 3, 5, 7, 11, 13, 15, 17, 19].includes(m), "Every group of that order is cyclic", "Not every group of that order is cyclic");
+        hard("field", m => [2, 3, 4, 5, 7, 8, 9, 11, 13, 16, 17, 19].includes(m), "There’s a field with that many elements", "There’s no field with that many elements");
+        hard("phi", m => coprime(m) === coprime(n), `Euler’s φ of it is ${coprime(n)}`);
+        hard("det", only, `The determinant of 2I that size is ${2 ** n}`); hard("dim", only, `Symmetric matrices that size have dimension ${n * (n + 1) / 2}`);
+        if (last) { yes("side", m => m < last, `You overshot. It’s left of ${last}`, `Keep walking. It’s right of ${last}`); for (const w of [2, 3, 4, 6]) yes("warm", m => Math.abs(m - last) <= w, `Warm. It’s within ${w} of ${last}`, `Freezing. It’s more than ${w} from ${last}`); }
+        return out;
+      };
+      const nextClue = last => {
+        const goal = [8, 3, 1][told.length], all = askAbout(oil + 1, last).filter(c => !used.includes(c[0])).map(([type, test, words, hard]) => ({ type, words, hard, rest: maybe.filter(test) })), miss = c => Math.abs(c.rest.length - goal) + (c.rest.length === maybe.length && maybe.length > 1 ? 50 : 0), best = Math.min(...all.map(miss));
+        const good = all.filter(c => miss(c) <= best + (goal > 5 ? 2 : goal > 1 ? 1 : 0)), tough = good.filter(c => c.hard), easy = good.filter(c => !c.hard), one = pickOne(tough.length && (!easy.length || Math.random() < [0.4, 0.65, 0.8][told.length]) ? tough : easy); used.push(one.type); maybe = one.rest; told.push(one.words);
+      };
+      const FINDS = [["A bone. The dogs want it.", g => { g("M-13 -5A8 8 0 1 0 -23 -1A8 8 0 1 0 -13 7L13 7A8 8 0 1 0 23 3A8 8 0 1 0 13 -5Z", "#fff"); }], ["A Nokia. Still on 80%.", g => { g("M-13 -25H13Q16 -25 16 -21V22Q16 27 11 27H-11Q-16 27 -16 22V-21Q-16 -25 -13 -25Z", "#4c6a94"); g("M-10 -18H10V0H-10Z", "#b8d08a"); g("M-8 8h0M0 8h0M8 8h0M-8 17h0M0 17h0M8 17h0", "none", { stroke: "#fff", "stroke-width": 5 }); }], ["You hit the Northern line.", g => { g("M-20 24V-10Q-20 -26 0 -26Q20 -26 20 -10V24Z", "#e8e8e8"); g("M-15 -12Q-14 -19 -4 -20V0H-15ZM15 -12Q14 -19 4 -20V0H15Z", "#20242c"); g("M-20 6H20V24H-20Z", "#dc241f"); g("M-13 15h0M13 15h0", "none", { stroke: "#ffe9a3", "stroke-width": 7 }); }], ["A sausage roll. Still warm.", g => { g("M-26 -8Q-26 -14 -18 -14H18Q26 -14 26 -8V8Q26 14 18 14H-18Q-26 14 -26 8Z", "#d99a4e"); g("M-14 -9L-8 9M-2 -9L4 9M10 -9L16 9", "none", { stroke: "#8f5a22", "stroke-width": 3 }); }], ["Richard III. Not again.", g => { g("M-20 14L-24 -14L-10 0L0 -20L10 0L24 -14L20 14Z", "#ffd84d"); g("M-11 8h0M0 8h0M11 8h0", "none", { stroke: "#dc241f", "stroke-width": 6 }); }]];
+      const PUDDLES = ["Water. That was a mains pipe.", "Just water. Very hydrating.", "Someone’s swimming pool."], OILY = ["Oil! You’re basically Texas now.", "Oil! The dogs want a cut.", "Oil! The maths degree paid off."];
+      const bury = (x, make) => { const g = add("g"), e = { g, x, t: 0 }; loot.append(g); make((d, fill, more = {}) => g.append(add("path", { d, fill, stroke: "#111", "stroke-width": 2.5, ...more }))); items.push(e); };
       const Y = j => (j - (ROWS - 1) / 2) * STEP, X = i => -half + edge + i * STEP, mid = p => Math.round((p + 0.5) * cols / plots - 0.5), plotOf = i => Math.min(plots - 1, Math.floor(i * plots / cols));
       const survey = () => {
-        cols = Math.floor((2 * half - 2 * edge) / STEP) + 1; cost = new Float32Array(cols * ROWS).fill(1); plots = half > 420 ? 20 : 12; left = TRIES; over = won = false; spent = []; word = ""; bands.replaceChildren();
+        cols = Math.floor((2 * half - 2 * edge) / STEP) + 1; cost = new Float32Array(cols * ROWS).fill(1); plots = half > 420 ? 20 : 12; left = TRIES; over = won = false; spent = []; word = ""; told = []; used = []; found = []; items = []; loot.replaceChildren(); bands.replaceChildren();
         const r = random(seed), a = [r() * 6, r() * 6, r() * 6, r() * 6], specks = [], pinch = i => { const t = X(i) + 900; return 0.62 * Math.sin(t / 88 + a[0]) + 0.5 * Math.sin(t / 47 + a[1]); };
         const curves = [i => -112 + 44 * pinch(i) + 9 * Math.sin(X(i) / 15), i => 40 * Math.sin(X(i) / 70 + a[2]) + 18 * Math.sin(X(i) / 23 + a[3]), i => 112 - 44 * pinch(i) + 9 * Math.sin(X(i) / 17 + 2)].map(f => range(0, cols - 1, cols - 1).map(f));
         curves.forEach(c => { let gap = 0; c.forEach((v, i) => {
@@ -993,7 +1031,8 @@
         for (let n = 0; n < half * 0.7; n++) specks.push([(r() * 2 - 1) * (half - edge), (r() * 2 - 1) * 218]);
         ink.setAttribute("d", dots(specks));
         const tight = range(0, plots - 1, plots - 1).map(p => pinch(mid(p))), rank = range(0, plots - 1, plots - 1).sort((p, q) => tight[q] - tight[p]);
-        oil = rank[Math.floor(r() * 4)]; kind = tight.map((_, p) => p === oil ? "oil" : rank.indexOf(p) < plots * 0.4 ? "water" : "shale");
+        const near = Math.round(plots * 0.4); pinched = rank.slice(0, near); oil = rank[Math.floor(r() * (near + 2))]; kind = tight.map((_, p) => p === oil ? "oil" : pinched.includes(p) ? "water" : "shale");
+        maybe = range(1, plots, plots - 1); again = pickOne(["Click to dig up another field", "Click for a new field. This one’s ruined", "Click to try somewhere else"]); nextClue(0);
       };
       const gush = (x, k) => {      // up out of the top of the box and down the page
         const { over: top, k: scale, tall, at, stale } = pageLayer(ink.ownerSVGElement), [x0, y0] = at(x, -H + 8), oil = k === "oil", bits = [], spots = []; let before = performance.now(), age = 0;
@@ -1011,8 +1050,9 @@
         requestAnimationFrame(run);
       };
       const strike = p => {
-        const k = kind[p]; spent.push(p); left--; money += k === "oil" ? 9 : -1; tone = TINT[k]; flash = k === "oil" ? 2.6 : 1.9; won = k === "oil"; over = won || !left;
-        word = won ? ["First go! +£10m", "Oil! +£10m", "Got there! +£10m"][spent.length - 1] : `${k === "water" ? "Just water." : "Solid rock."}${left ? ` ${Math.abs(p - oil)} away` : ""}`;
+        const k = kind[p]; spent.push(p); left--; money += k === "oil" ? 9 : -1; tone = TINT[k]; flash = 2.8; won = k === "oil"; over = won || !left;
+        const pool = k === "water" ? PUDDLES : FINDS.map(f => f[0]), fresh = pool.filter(t => !found.includes(t)); word = won ? pickOne(OILY) : pickOne(fresh); found.push(word); if (k === "shale") bury(X(mid(p)), FINDS.find(f => f[0] === word)[1]);
+        if (over && !won) ending = pickOne([`It was ${oil + 1}. The pigeon knew.`, `It was ${oil + 1}. Your friend said ${oil + 1}.`, "Actually, there was never any oil…"]); if (!over) { maybe = maybe.filter(m => !spent.includes(m - 1)); nextClue(p + 1); }
         bands.append(add("rect", { x: -half + edge - STEP / 2 + p * cols * STEP / plots, y: -H, width: cols * STEP / plots, height: 2 * H, fill: TINT[k], stroke: "none", opacity: k === "shale" ? 0.25 : 0.5 })); if (k !== "shale" && !still.matches) gush(X(mid(p)), k);
       };
       return { home: s => [-0.12 * s.half, -66], draw(s, x, y, dt, active) {
@@ -1044,12 +1084,13 @@
         rig.setAttribute("transform", `translate(${dx} ${-H + 2})`); bit.setAttribute("transform", `translate(${dx} ${deep}) scale(${drill ? Math.cos(clock * 40) * 0.35 + 0.8 : 1} 1)`); for (const e of [rig, bit]) e.setAttribute("opacity", over && !flash ? 0.35 : 1);
         hole.setAttribute("d", (drill ? `M${dx} ${top}V${deep}` : "") + spent.map(p => `M${X(mid(p))} ${-H}V188`).join("") || "M0 0"); hole.setAttribute("opacity", drill || spent.length ? 0.9 : 0);
         const big = wide ? 1 : 0.68, sum = v => `${v < 0 ? "−" : ""}£${Math.abs(v)}m`, fit = (t, size) => Math.min(size * big, (2 * half - 30) / (t.length * 0.54)), never = over && !won && !flash, under = plotOf(pi);
-        const shout = drill ? "" : flash ? word : never ? "Actually, there was never any oil…" : "", last = spent[spent.length - 1];
-        const tell = drill ? "drilling…" : flash && over ? "" : over ? "Click for a new field" : !spent.length ? "The oil is under one of the spots where the lines pinch" : spent.length === 1 ? `The oil is ${Math.abs(last - oil)} away from ${last + 1}${last - Math.abs(last - oil) >= 0 && last + Math.abs(last - oil) < plots ? ". Left or right?" : ""}` : "Only one plot fits both clues";
+        const shout = drill ? "" : flash ? word : never ? ending : "";
+        const tell = drill ? "drilling…" : flash && over ? "" : over ? again : told[told.length - 1];
         say.textContent = shout; say.setAttribute("y", 14); say.setAttribute("style", OVER + `font-size:${fit(shout || "-", 44)}px;fill:${never || tone === TINT.shale ? "#fff" : tone}`);
         hint.textContent = tell; hint.setAttribute("y", 180); hint.setAttribute("style", OVER + `font-size:${fit(tell || "-", 23)}px`);
         marks.forEach((e, p) => { const on = p < plots; e.setAttribute("opacity", on ? 1 : 0); if (!on) return; e.setAttribute("x", -half + edge - STEP / 2 + (p + 0.5) * cols * STEP / plots); const hot = !over && !drill && p === under; e.setAttribute("style", OVER + `font-size:${wide ? 17 : 15}px;fill:${hot ? "#ffd84d" : "#fff"}`); });
-        clues.forEach((e, n) => { const p = spent[n], on = p !== undefined && p !== oil && !(over && !won); e.textContent = on ? `${Math.abs(p - oil)} away` : ""; if (on) { e.setAttribute("x", clamp(X(mid(p)), 36 - half, half - 36)); e.setAttribute("y", 118 + 30 * n); e.setAttribute("style", OVER + `font-size:${wide ? 21 : 17}px;fill:#ffd84d`); } });
+        clues.forEach((e, n) => { const t = over ? "" : told[told.length - 2 - n] || ""; e.textContent = t; if (t) { e.setAttribute("y", 180 - 27 * big * (n + 1) - 3); e.setAttribute("opacity", 0.65); e.setAttribute("style", OVER + `font-size:${fit(t, 19)}px`); } });
+        for (const e of items) { e.t = Math.min(1, e.t + dt / 0.6); const u = still.matches ? 1 : e.t, s = (wide ? 1.15 : 0.85) * (1 + 0.5 * Math.sin(Math.PI * u) * (1 - u)) * Math.min(1, u * 3); e.g.setAttribute("transform", `translate(${clamp(e.x, 30 - half, half - 30)} ${84 - 70 * Math.sin(Math.PI * u) * (1 - u)}) rotate(${(360 * (1 - u) ** 2 - 8).toFixed(0)}) scale(${s.toFixed(3)})`); }
         hover.setAttribute("x", -half + edge - STEP / 2 + under * cols * STEP / plots); hover.setAttribute("width", cols * STEP / plots); hover.setAttribute("opacity", over || drill || spent.includes(under) ? 0 : 0.1);
         purse.textContent = sum(money); purse.setAttribute("x", wide ? 16 - half : 12 - half); purse.setAttribute("y", -194); purse.setAttribute("style", OVER + `font-size:${32 * big}px;fill:${money < 0 ? "#ff8a7d" : "#fff"}`);
         tries.textContent = over ? "" : `${left} ${left === 1 ? "go" : "goes"} left`; tries.setAttribute("x", wide ? half - 16 : half - 12); tries.setAttribute("y", -194); tries.setAttribute("style", OVER + `font-size:${24 * big}px`);
