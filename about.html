@@ -28,7 +28,8 @@ main p+p{margin-top:.7em}
 .m{color:var(--maths)}.p{color:var(--physics)}
 .stage{position:relative;background:var(--ink);color:#fff;--sh:clamp(290px,50vh,540px)}
 .graphic svg{display:block;width:100%;height:var(--sh);fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;overflow:hidden;cursor:crosshair;touch-action:pan-y;-webkit-user-select:none;user-select:none}
-.graphic .tint{fill:#fff;fill-opacity:.2;stroke:none}.graphic .hollow{stroke:var(--ink)}
+.graphic .tint{fill:#fff;fill-opacity:.2;stroke:none}.graphic .strong{fill-opacity:.42}.graphic .hollow{stroke:var(--ink)}.graphic .ball{fill:#fff;stroke:var(--ink);stroke-width:3}
+.count{position:absolute;right:var(--g);bottom:18px;font-weight:700;font-variant-numeric:tabular-nums}
 .graphic text{fill:#fff;stroke:none;font:700 26px "Helvetica Neue",Helvetica,Arial,sans-serif}
 .stage p{padding:12px var(--g) 18px;font-size:clamp(16px,1.25vw,20px)}
 .stage b{display:block;font-size:clamp(21px,1.9vw,32px);line-height:1.1;letter-spacing:-.03em;padding-bottom:3px}
@@ -38,16 +39,23 @@ main p+p{margin-top:.7em}
 .stage button svg{display:block;width:30px;height:30px;margin:auto;fill:none;stroke:currentColor;stroke-width:2.6}
 .prev{left:var(--g)}.next{right:var(--g)}
 footer{display:flex;gap:1.2em}
-@media(max-width:800px){.stage{--sh:min(52vh,94vw)}.stage button{top:auto;bottom:16px;width:48px;height:48px}.prev{left:auto;right:calc(var(--g) + 56px)}.stage p{padding-right:calc(var(--g)*2 + 112px);min-height:128px}h1{font-size:17.2vw}main div{grid-column:1/-1}}
+@media(max-width:800px){.stage{--sh:min(52vh,94vw)}.stage button{top:auto;bottom:16px;width:48px;height:48px}.stage p{min-height:206px;padding-bottom:78px}.next{right:auto;left:calc(var(--g) + 56px)}.count{bottom:30px}h1{font-size:17.2vw}main div{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <nav><a href="./">Some Notes</a></nav>
 <h1>About me</h1>
 <div class="stage" role="group" aria-label="Interactive drawings">
-<div class="graphic" data-graphic="buses"><p><b>Buses</b>k-means. I once used it to group 140,000 bus stops.</p></div>
-<div class="graphic" data-graphic="darts" hidden><p><b>Darts</b>The normal distribution. I once built a dartboard that keeps score with cameras.</p></div>
+<div class="graphic" data-graphic="flight"><p><b>Moving</b>I moved from Hong Kong to the UK when I was 14. The solid line is the shortest way. The dashed one only looks straight on a flat map.</p></div>
+<div class="graphic" data-graphic="dog" hidden><p><b>My dog</b>Always run straight at the treat and you get a pursuit curve. You’re holding the treat.</p></div>
+<div class="graphic" data-graphic="buses" hidden><p><b>Buses</b>k-means clustering. I once used it to group 140,000 bus stops.</p></div>
+<div class="graphic" data-graphic="football" hidden><p><b>Football</b>Every player gets the space they’re closest to. My team spent a hackathon working out who had the ball.</p></div>
+<div class="graphic" data-graphic="darts" hidden><p><b>Darts</b>Aim at one spot and stack up your misses, and you get a bell curve. I built a dartboard that keeps score with cameras.</p></div>
+<div class="graphic" data-graphic="love" hidden><p><b>Love</b>Everyone wants whoever’s closest, and nobody can find someone closer who’d say yes. I wrote an essay on this.</p></div>
+<div class="graphic" data-graphic="wells" hidden><p><b>Well logs</b>The best path through a messy scan. My team traced a thousand of these for a Kaggle competition.</p></div>
+<div class="graphic" data-graphic="light" hidden><p><b>Light</b>Outrun your own light and it piles up into a cone. I helped plan an experiment on this for a CERN competition.</p></div>
 <div class="graphic" data-graphic="coffee" hidden><p><b>Coffee</b>Newton’s law of cooling, or how long to wait before drinking it.</p></div>
+<span class="count" aria-hidden="true">1/9</span>
 <button class="prev" type="button" aria-label="Previous drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12H3M11 4l-8 8 8 8"/></svg></button><button class="next" type="button" aria-label="Next drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19M13 4l8 8-8 8"/></svg></button>
 </div>
 <main><div>
@@ -56,6 +64,6 @@ footer{display:flex;gap:1.2em}
 <p>Found a mistake, or just want to say hi? <a href="mailto:chi.tsang.25@ucl.ac.uk">Send me an email</a>.</p>
 </div></main>
 <footer><a href="https://github.com/chilapilli" rel="me">GitHub</a><a href="https://www.linkedin.com/in/matthewtsang056" rel="me">LinkedIn</a></footer>
-<script src="about.js?v=2fc0385b"></script>
+<script src="about.js?v=6720c88c"></script>
 </body>
 </html>
