@@ -476,7 +476,7 @@
       const board = () => {
         const i = near[2], goal = routes[i].way * near[3], shut = closed(i, goal, trouble), now = forecast(trouble, strike), usual = forecast([], false), list = shut ? [] : now.filter(b => b.eta !== null || true).sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999));
         put_(head, shut ? "Your stop is closed" : "Your stop"); put_(head.nextElementSibling, `found by checking ${checked} of ${points.length}`);
-        const jam = !shut && list.filter(b => b.eta === null).length >= Math.min(2, list.length) && list.every(b => b.eta === null || mins(b.eta) >= 5);      // nothing is coming, so the board gives up
+        const jam = Object.keys(paint).some(t => trouble.filter(c => c.type === t).length > 15);      // more than 15 of anything and the board gives up
         if (!jam) stuckAt = 0; else if (!stuckAt) { stuckAt = time || 1; fed = (fed + 1) % JOKES.length; } else if (time - stuckAt > 6) { stuckAt = time; fed = (fed + 1) % JOKES.length; }
         if (jam) { put_(head, "Your stop has given up"); put_(head.nextElementSibling, "sorry about this"); }
         rows.forEach((r, n) => {
