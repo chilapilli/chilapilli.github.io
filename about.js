@@ -1028,7 +1028,6 @@
       const bit = add("path", { d: "M-11 -12H11L7 2L0 14L-7 2Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 3 }), say = add("text", { "text-anchor": "middle" }), hint = add("text", { "text-anchor": "middle" }), marks = range(1, 20, 19).map(n => { const e = add("text", { "text-anchor": "middle", y: 222 }); e.textContent = n; return e; }), clues = range(1, 2, 1).map(() => add("text", { "text-anchor": "middle" })), loot = add("g"), purse = add("text"), tries = add("text", { "text-anchor": "end" }), press = presses(rig, "click"); rig.ownerSVGElement.addEventListener("click", () => wake());
       let half = 0, edge = 14, cols, cost, kind, plots, oil, drill = null, money = 0, left = TRIES, word = "", tone = "#fff", flash = 0, over = false, won = false, clock = 0, spent = [], seed = 4, told = [], maybe = [], used = [], pinched = [], found = [], items = [], ending = "", again = "";
       const pickOne = a => a[Math.floor(Math.random() * a.length)], factors = n => Array.from({ length: n }, (_, i) => i + 1).filter(d => n % d === 0).length;
-      const hcf = (a, b) => b ? hcf(b, a % b) : a, coprime = n => Array.from({ length: n }, (_, i) => i + 1).filter(d => hcf(d, n) === 1).length;
       const askAbout = (n, last) => {      // every true thing worth saying about plot n: [kind of clue, test, words]
         const out = [], yes = (type, test, a, b) => out.push(test(n) ? [type, test, a] : [type, m => !test(m), b]), prime = m => m > 1 && factors(m) === 2, sum = m => [...String(m)].reduce((a, d) => a + +d, 0);
         yes("pinch", m => pinched.includes(m - 1), "The lines pinch together right above it", "The lines don’t pinch together above it");
@@ -1040,20 +1039,21 @@
         for (const d of [4, 5, 7]) out.push(["mod", m => m % d === n % d, n % d ? `Divide it by ${d} and you get ${n % d} left over` : `It divides by ${d}. Lovely`]);
         out.push(["factors", m => factors(m) === factors(n), factors(n) === 1 ? "It only has one factor. Lonely" : `It has exactly ${factors(n)} factors`], ["sum", m => sum(m) === sum(n), `Its digits add up to ${sum(n)}`]);
         for (const c of [5, 8, 11, 14]) if (c < plots - 1) yes("size", m => m > c, `A pigeon landed on it. It’s past ${c}`, `It’s ${c} or lower. The pigeon was wrong`);
-        /* The hard ones: A-level first, then first year. */
-        const hard = (type, test, a, b) => { if (test(n)) out.push([type, test, a, true]); else if (b) out.push([type, m => !test(m), b, true]); }, only = m => m === n, other = pickOne(range(1, plots, plots - 1).filter(m => m !== n)), zeros = m => Math.floor(m / 5), turn = n % 4;
-        hard("root", m => m === n || m === other, `It’s a root of x² − ${n + other}x + ${n * other} = 0`);
-        hard("calc", only, pickOne([`Integrate 2x from 0 to it and you get ${n * n}`, `The gradient of x³ there is ${3 * n * n}`, `Integrate 3x² from 0 to it and you get ${n ** 3}`]));
-        hard("series", only, `1 + 2 + 3 + … up to it makes ${n * (n + 1) / 2}`);
-        hard("mod", m => m % 4 === turn, pickOne([`i to that power is ${["1", "i", "−1", "−i"][turn]}`, ...(turn % 2 ? [`sin(π/2 × it) is ${turn === 1 ? "1" : "−1"}`] : [`cos(π/2 × it) is ${turn ? "−1" : "1"}`])]));
-        hard("log", m => m > 7, "Its natural log is bigger than 2", "Its natural log is less than 2");
-        hard("zeros", m => zeros(m) === zeros(n), zeros(n) ? `Its factorial ends in exactly ${["", "one zero", "two zeros", "three zeros", "four zeros"][zeros(n)]}` : "Its factorial doesn’t end in a zero");
-        hard("odd", m => m % 2 === 1, "Real antisymmetric matrices that size are never invertible", "Some real antisymmetric matrices that size are invertible");
-        hard("group", m => [1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 19].includes(m), "Every group of that order is abelian", "There’s a non-abelian group of that order");
-        hard("cyclic", m => [1, 2, 3, 5, 7, 11, 13, 15, 17, 19].includes(m), "Every group of that order is cyclic", "Not every group of that order is cyclic");
-        hard("field", m => [2, 3, 4, 5, 7, 8, 9, 11, 13, 16, 17, 19].includes(m), "There’s a field with that many elements", "There’s no field with that many elements");
-        hard("phi", m => coprime(m) === coprime(n), `Euler’s φ of it is ${coprime(n)}`);
-        hard("det", only, `The determinant of 2I that size is ${2 ** n}`); hard("dim", only, `Symmetric matrices that size have dimension ${n * (n + 1) / 2}`);
+        // the hard ones are all A-level Further Maths
+        const hard = (type, test, a, b) => { if (test(n)) out.push([type, test, a, true]); else if (b) out.push([type, m => !test(m), b, true]); }, only = m => m === n, other = pickOne(range(1, plots, plots - 1).filter(m => m !== n)), turn = n % 4, sixth = n % 6;
+        hard("roots", m => m === n || m === other, `It’s α or β, where α + β = ${n + other} and αβ = ${n * other}`);
+        hard("series", only, pickOne([`1² + 2² + 3² + … up to it makes ${n * (n + 1) * (2 * n + 1) / 6}`, `1³ + 2³ + 3³ + … up to it makes ${(n * (n + 1) / 2) ** 2}`]));
+        hard("matrix", only, `The matrix (x 2 ; 3 4) has determinant ${String(4 * n - 6).replace("-", "−")}. It’s x`);
+        hard("mean", only, `The mean value of 3x² from 0 to it is ${n * n}`);
+        if (n > 1) hard("polar", only, `The polar curve r = cos(it × θ) has ${n % 2 ? n : 2 * n} petals`);
+        hard("mod", m => m % 4 === turn, `i to that power is ${["1", "i", "−1", "−i"][turn]}`);
+        hard("omega", m => m % 3 === n % 3, `If ω = e^(2πi/3), ω to that power is ${["1", "ω", "ω²"][n % 3]}`);
+        if (sixth % 3 === 0) hard("moivre", m => m % 6 === sixth, `(√3 + i) to that power is ${sixth ? "purely imaginary" : "real"}`); else hard("moivre", m => m % 3 !== 0, "(√3 + i) to that power isn’t real or purely imaginary");
+        hard("fifth", m => m % 5 === 0, "(cos π/5 + i sin π/5) to that power is real", "(cos π/5 + i sin π/5) to that power isn’t real");
+        hard("maclaurin", m => m % 2 === 1, "It’s n, and sin x has an xⁿ term in its Maclaurin series", "It’s n, and cosh x has an xⁿ term in its Maclaurin series");
+        hard("unity", m => m % 4 === 0, "It’s n, and z = i is a root of zⁿ = 1", "It’s n, and z = i isn’t a root of zⁿ = 1");
+        hard("cosh", m => m > 7, "cosh of it is more than 1000", "cosh of it is less than 1000");
+        hard("arg", m => m > 10, "The argument of 10 + (it)i is more than π/4", "The argument of 10 + (it)i isn’t more than π/4");
         if (last) { yes("side", m => m < last, `You overshot. It’s left of ${last}`, `Keep walking. It’s right of ${last}`); for (const w of [2, 3, 4, 6]) yes("warm", m => Math.abs(m - last) <= w, `Warm. It’s within ${w} of ${last}`, `Freezing. It’s more than ${w} from ${last}`); }
         return out;
       };
