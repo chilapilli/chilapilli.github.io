@@ -376,7 +376,7 @@
       const heap = add("path", { "stroke-width": 5 }), knife = add("path", { class: "ball", d: "M-4 -74Q9 -40 5 26H-4ZM-6 26H7L8 74Q1 80 -6 74Z" }), left = add("text", { "text-anchor": "middle" });
       const onion = [add("path", { class: "ball", d: "M-46 -168C-46 -204 -18 -208 0 -212C18 -208 46 -204 46 -168Z" }), add("path", { d: "M-24 -170C-24 -192 -10 -202 0 -210C10 -202 24 -192 24 -170M0 -170V-210", style: "stroke:#111;stroke-width:2" })];
       const r = random(5), flecks = range(0, 69, 69).map(() => ({ a: r() * 2 * Math.PI, y: TOP + 12 + r() * (LOW - TOP - 34), w: 0.1 + r() * 0.16 })), Y = i => TOP + (LOW - TOP) * i / (N - 1);
-      let wide, whole, now, turn = 0, bits = [], fresh = 0, owed = 0, gone = 0;
+      let wide, whole, now, turn = 0, bits = [], fresh = 0, owed = 0, gone = 0, rested = null;
       const shape = i => { const t = i / (N - 1); return (wide ? 1.12 : 1) * (152 - 74 * t - 14 * t * t + 2.4 * Math.sin(t * 61) + 1.6 * Math.sin(t * 97)) * Math.sqrt(Math.min(1, 0.5 + t * 7, 0.5 + (1 - t) * 7)); };
       const snap = (at, push) => {
         const svg = body.ownerSVGElement, page = document.documentElement, frame = svg.getBoundingClientRect(), k = frame.height / 460, ox = frame.left + frame.width / 2 + scrollX, oy = frame.top + frame.height / 2 + scrollY;
@@ -385,26 +385,63 @@
         document.body.append(over);
         const ledges = [...document.querySelectorAll("main p")].map(e => { const q = e.getBoundingClientRect(); return { top: q.top + scrollY, left: q.left + scrollX, right: q.right + scrollX }; });
         const pieces = [[0, at, -200], [at, N - 1, 164]].map(([a, b, tip], n) => {
-          const g = document.createElementNS(NS, "g"), mid = (Y(a) + Y(b)) / 2, ids = range(a, b, b - a), cut = Y(at) + (n ? -14 : 14);
+          const g = document.createElementNS(NS, "g"), ids = range(a, b, b - a), cut = Y(at) + (n ? -14 : 14);
+          // centre of mass and moment of inertia of the outline, treated as a flat plate
+          const edge = [...ids.map(i => [now[i], Y(i)]), ...ids.map(i => [-now[i], Y(i)]).reverse()];
+          let area = 0, mid = 0, spin = 0;
+          edge.forEach((p, i) => { const q = edge[(i + 1) % edge.length], c = p[0] * q[1] - q[0] * p[1]; area += c / 2; mid += c * (p[1] + q[1]) / 6; spin += c * (p[0] * p[0] + p[0] * q[0] + q[0] * q[0] + p[1] * p[1] + p[1] * q[1] + q[1] * q[1]) / 12; });
+          mid /= area; spin = spin / area - mid * mid;
           const put = (d, fill, stroke, width) => { const e = document.createElementNS(NS, "path"); e.setAttribute("d", d); e.setAttribute("style", `fill:${fill};stroke:${stroke};stroke-width:${width}`); e.setAttribute("transform", `translate(0 ${-mid})`); g.append(e); };
-          const edge = [...ids.map(i => [now[i], Y(i)]), ...ids.map(i => [-now[i], Y(i)]).reverse()], meat = line(edge) + "Z", stick = line([[0, cut], [0, tip]]);
+          const meat = line(edge) + "Z", stick = line([[0, cut], [0, tip]]);
           put(stick, "none", "#111", 11); put(stick, "none", "#fff", 5); put(meat, "#777", "#111", 9); put(meat, "#777", "#fff", 3.5);
           put(ids.filter(i => i % 4 === 2).map(i => line(range(-1, 1, 12).map(u => [now[i] * u, Y(i) + now[i] * 0.13 * Math.sqrt(1 - u * u)]))).join("") || "M0 0", "none", "#ccc", 1.6);
           if (!n) put("M-46 -168C-46 -204 -18 -208 0 -212C18 -208 46 -204 46 -168Z", "#fff", "#111", 3);
           over.append(g);
-          return { g, hull: [...edge, [0, tip], [0, cut]].map(p => [p[0] * k, (p[1] - mid) * k]), x: ox, y: oy + mid * k, vx: n ? push * 70 : -push * 130, vy: n ? -60 : -330, a: 0, w: n ? push * 1.6 : -push * 2.4, hit: new Set(), down: false };
+          const thick = (Y(b) - Y(a)) / 2, reach = Math.max(...ids.map(i => now[i])) - thick, many = reach > 0 ? Math.ceil(reach / thick) : 0;   // a row of circles, for the halves hitting each other
+          return { g, thick: thick * k, row: range(-many, many, Math.max(1, 2 * many)).slice(0, 2 * many + 1).map(i => [many ? i / many * reach * k : 0, ((Y(a) + Y(b)) / 2 - mid) * k]), hull: [...edge, [0, tip], [0, cut], ...(n ? [] : [[-44, -180], [-24, -205], [24, -205], [44, -180]])].map(p => [p[0] * k, (p[1] - mid) * k]), inertia: spin * k * k, x: ox, y: oy + mid * k, vx: n ? push * 60 : -push * 110, vy: n ? 0 : -120, a: 0, w: n ? push * 0.5 : -push * 1.3, hit: new Set() };
         });
+        // an impulse at the point (rx, ry) from the centre, against a surface facing (nx, ny)
+        const knock = (p, rx, ry, nx, ny, bounce, grip) => {
+          const ux = p.vx - p.w * ry, uy = p.vy + p.w * rx, into = ux * nx + uy * ny; if (into >= 0) return;
+          const rn = rx * ny - ry * nx, rt = rx * nx + ry * ny, push = -(1 + (into < -110 ? bounce : 0)) * into / (1 + rn * rn / p.inertia);
+          const drag = clamp((ux * ny - uy * nx) / (1 + rt * rt / p.inertia), -grip * push, grip * push);
+          p.vx += push * nx - drag * ny; p.vy += push * ny + drag * nx; p.w += (push * rn + drag * rt) / p.inertia;
+        };
+        const move = (p, dt) => {
+          p.vy += 1700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.w * dt; p.w *= Math.exp(-0.5 * dt);
+          const c = Math.cos(p.a), q = Math.sin(p.a), pts = p.hull.map(([u, v]) => [u * c - v * q, u * q + v * c]);
+          const touch = (depth, nx, ny, bounce) => {
+            const deep = pts.map(depth), most = Math.max(...deep); if (most <= 0) return false;
+            const on = pts.filter((_, i) => deep[i] > Math.max(0, most - 1.5));
+            for (let n = 0; n < 3; n++) for (const [rx, ry] of on) knock(p, rx, ry, nx, ny, n ? 0 : bounce / on.length, 0.45);
+            p.x += nx * most; p.y += ny * most; return true;
+          };
+          touch(v => -(p.x + v[0]), 1, 0, 0.3); touch(v => p.x + v[0] - page.clientWidth, -1, 0, 0.3);
+          if (touch(v => p.y + v[1] - floor, 0, -1, 0.32)) { p.w *= Math.exp(-2.5 * dt); p.vx *= Math.exp(-1.5 * dt); }
+          // each line of text knocks a piece once on its way past
+          const low = pts.reduce((a, b) => b[1] > a[1] ? b : a), at = p.y + low[1];
+          for (const l of ledges) if (!p.hit.has(l) && at > l.top) { p.hit.add(l); if (at - l.top < 60 && p.x + low[0] > l.left && p.x + low[0] < l.right) knock(p, low[0], low[1], 0, -1, 0.3, 0.45); }
+        };
+        const bump = (p, o) => {
+          const spots = m => { const c = Math.cos(m.a), q = Math.sin(m.a); return m.row.map(([u, v]) => [u * c - v * q, u * q + v * c]); };
+          let deep = 0, hit = null;
+          for (const u of spots(p)) for (const v of spots(o)) {
+            const dx = p.x + u[0] - o.x - v[0], dy = p.y + u[1] - o.y - v[1], d = Math.hypot(dx, dy) || 1, in_ = p.thick + o.thick - d;
+            if (in_ > deep) { deep = in_; hit = [u, v, dx / d, dy / d]; }
+          }
+          if (!hit) return;
+          const [u, v, nx, ny] = hit, ax = u[0] - nx * p.thick, ay = u[1] - ny * p.thick, bx = v[0] + nx * o.thick, by = v[1] + ny * o.thick;
+          const into = (p.vx - p.w * ay - o.vx + o.w * by) * nx + (p.vy + p.w * ax - o.vy - o.w * bx) * ny, ra = ax * ny - ay * nx, rb = bx * ny - by * nx;
+          p.x += nx * deep * 0.2; p.y += ny * deep * 0.2; o.x -= nx * deep * 0.2; o.y -= ny * deep * 0.2;
+          if (into >= 0) return;
+          const j = -1.15 * into / (2 + ra * ra / p.inertia + rb * rb / o.inertia);
+          p.vx += j * nx; p.vy += j * ny; p.w += j * ra / p.inertia; o.vx -= j * nx; o.vy -= j * ny; o.w -= j * rb / o.inertia;
+        };
         let before = performance.now(), age = 0;
         const fall = t => {
           const dt = clamp((t - before) / 1000, 0, 0.04); before = t; age += dt;
-          for (const p of pieces) {
-            if (p.down) { const flat = Math.PI * (Math.floor(p.a / Math.PI) + 0.5); p.w += ((flat - p.a) * 60 - p.w * 9) * dt; p.vx *= Math.exp(-3 * dt); }
-            const was = p.low ?? -1e9; p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.w * dt;
-            const c = Math.cos(p.a), q = Math.sin(p.a); p.low = p.y + Math.max(...p.hull.map(h => h[0] * q + h[1] * c));
-            for (const l of ledges) if (!p.hit.has(l) && p.vy > 0 && was <= l.top && p.low > l.top && p.x > l.left && p.x < l.right) { p.hit.add(l); p.vy *= -0.38; p.w += p.vx > 0 ? 1.4 : -1.4; }
-            if (p.low > floor) { p.y -= p.low - floor; p.low = floor; p.vy = p.vy > 120 ? p.vy * -0.3 : 0; p.down = true; }
-            p.g.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(p.a * 180 / Math.PI).toFixed(1)}) scale(${k.toFixed(3)})`);
-          }
+          for (let n = 0; n < 6; n++) { pieces.forEach(p => move(p, dt / 6)); bump(...pieces); }
+          for (const p of pieces) { p.g.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(p.a * 180 / Math.PI).toFixed(1)}) scale(${k.toFixed(3)})`); }
           over.style.opacity = clamp(9 - age, 0, 1);
           if (age < 9) requestAnimationFrame(fall); else over.remove();
         };
@@ -416,11 +453,13 @@
         let cutting = false;
         if (gone > 0) { gone -= dt; if (gone <= 0) { fresh = 1.6; bits = []; } }
         else if (fresh > 0) { fresh -= dt; now = now.map((v, i) => v + (whole[i] - v) * (1 - Math.exp(-4 * dt))); if (fresh <= 0) { now = [...whole]; bits = []; } }
+        else if (rested && Math.hypot(x - rested[0], y - rested[1]) < 40) { /* wait for the knife to move before cutting the new one */ }
         else if (active) {
+          rested = null;
           const before = volume(now), away = Math.max(9, Math.abs(x));
           now = now.map((v, i) => { const near = Math.exp(-(((Y(i) - y) / 30) ** 2)); return v > away && near > 0.05 ? Math.max(away, v - 190 * near * dt) : v; });
           const at = now.findIndex((v, i) => i > 4 && i < N - 5 && v <= 9.5 && Math.abs(Y(i) - y) < 6);
-          if (at > 0 && Math.abs(x) < 14) { if (!still.matches) snap(at, x < 0 ? -1 : 1); now = now.map(() => 0); gone = 1.8; owed = 0; }
+          if (at > 0 && Math.abs(x) < 14) { if (!still.matches) snap(at, x < 0 ? -1 : 1); now = now.map(() => 0); gone = 1.8; owed = 0; rested = [x, y]; }
           const lost = gone > 0 ? 0 : before - volume(now); cutting = lost > 0;
           owed += lost; const each = volume(whole) / 260;
           while (owed > each) { owed -= each; bits.push({ x: Math.sign(x || 1) * (away + 6), y: y + (r() - 0.5) * 40, to: Math.sign(x || 1) * (26 + r() * 150), end: 154 - r() * 16, tilt: (r() - 0.5) * 1.6, t: 0 }); if (bits.length > 200) bits.shift(); }
