@@ -673,11 +673,39 @@
       stone("M-196 -44L0 -100L196 -44ZM-150 -52L0 -92L150 -52Z", "#111", thin); stone("M-200 -44H200V-24H-200Z", "#111", thin); stone("M-310 -24H-200V130H-310ZM200 -24H310V130H200Z", "#111", thin);
       stone("M-292 6H-262V60H-292ZM-248 6H-218V60H-248ZM218 6H248V60H218ZM262 6H292V60H262Z", "none", { ...thin, "stroke-width": 1.8 });
       stone(range(0, 9, 9).map(i => { const c = -180 + i * 40; return `M${c - 9} -20H${c + 9}M${c - 7} -20V126M${c + 7} -20V126M${c - 10} 126H${c + 10}`; }).join(""), "none", { ...thin, "stroke-width": 2.2 });
-      stone(range(0, 5, 5).map(i => `M${-205 - i * 12} ${130 + i * 13}H${205 + i * 12}`).join(""), "none", thin); const ground = add("path", { "stroke-width": 2.4 });
+      stone(range(0, 5, 5).map(i => `M${-205 - i * 12} ${130 + i * 13}H${205 + i * 12}`).join(""), "none", thin); const mess = group(), ground = add("path", { "stroke-width": 2.4 });
       const r = random(31), birds = range(1, 26, 25).map(() => { const g = group(), draw = into(g), look = { "stroke-width": 1.4 }; draw("M-13 2C-10 -8 2 -9 7 -10C8 -16 16 -16 17 -10L22 -8L16 -6C14 4 4 8 -4 6L-18 8Z", "#b9bfc6", look); return { g, wing: draw("M-6 -3C-2 -8 6 -6 6 -1C2 4 -8 4 -12 4Z", "#7f8992", look), legs: draw("M0 6V12M4 6V12", "none", { stroke: "#e08a72", "stroke-width": 2 }) }; });
       const king = birds[0]; into(king.g)("M5 -13L3 -23L8 -18L12 -26L15 -18L20 -22L18 -12Q11 -15 5 -13Z", "#ffd84d", { "stroke-width": 1.4 }); king.g.ownerSVGElement.append(king.g);
       const mouse = [0, 0]; for (const t of ["pointermove", "pointerdown"]) addEventListener(t, e => { mouse[0] = e.clientX; mouse[1] = e.clientY; }, { passive: true });
-      let half = 0, spots = [], time = 0, flock = [], bored = 2.5, angry = 0, armed = true;
+      let half = 0, spots = [], time = 0, flock = [], bored = 2.5, angry = 0, armed = true, raid = 0, urge = 2, scale = 1, low = 0;
+
+      /* What pigeons leave behind. Everything here is measured on the building, so it stays put when the window changes size.
+         A stray one washes off after a while. What the swarm leaves is there to stay. */
+      const falling = group(), drops = [], splats = [], POO = "#f3f2e8", between = (a, b) => a + (b - a) * Math.random();
+      const roof = u => { const a = Math.abs(u); return a < 70 ? -118 - 78 * Math.sqrt(1 - (a / 70) ** 2) : a < 196 ? -100 + 56 * a / 196 : a < 310 ? -24 : 200; };
+      const splat = (u, v, size, stays, wall) => {
+        const g = add("g"), drip = into(g), n = 9, turn = between(0, 6), rim = range(0, n - 1, n - 1).map(i => { const a = turn + i / n * 2 * Math.PI, l = size * (i % 2 ? between(0.5, 0.75) : between(0.9, 1.35)); return [l * Math.cos(a), l * Math.sin(a) * (wall ? 0.85 : 0.45)]; });
+        const mid = (a, b) => `${((a[0] + b[0]) / 2).toFixed(1)} ${((a[1] + b[1]) / 2).toFixed(1)}`; mess.append(g);
+        const runs = wall ? range(0, 2, 2).map(i => ({ e: drip("M0 0", "none", { stroke: POO, "stroke-width": between(1.8, 3.2) }), x: (i - 1) * size * 0.5 + between(-1, 1), long: size * between(0.9, 3) })) : [];
+        const blob = sub(g); into(blob)(`M${mid(rim[n - 1], rim[0])}` + rim.map((p, i) => `Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${mid(p, rim[(i + 1) % n])}`).join("") + "Z", POO, { stroke: "none" }); into(blob)("M0 0h0", "none", { stroke: "#7d8468", "stroke-width": size * 0.42 });
+        g.setAttribute("transform", `translate(${u.toFixed(1)} ${v.toFixed(1)})`); splats.push({ g, blob, runs, age: 0, stays });
+        const kept = splats.filter(s => s.stays); if (kept.length > 130) { kept[0].g.remove(); splats.splice(splats.indexOf(kept[0]), 1); }
+      };
+      const sub = g => { const e = add("g"); g.append(e); return e; };
+      const poop = (u, v, to, size, stays, wall) => { const e = add("path", { fill: POO, stroke: "none", d: "M0 -9C1 -4 4 -1 4 2A4 4 0 0 1 -4 2C-4 -1 -1 -4 0 -9Z" }); falling.append(e); drops.push({ e, u, v, to: Math.max(to, v + 4), size, stays, wall, fall: stays ? 260 : 30 }); };
+      const digest = dt => {
+        falling.setAttribute("transform", mess.getAttribute("transform"));
+        for (let n = raid > 0 ? Math.floor(20 * dt + Math.random()) : 0; n > 0; n--) {      // the swarm aims for the building
+          const u = between(-1, 1) * Math.min(306, low), pick = Math.random(), v = pick < 0.55 ? roof(u) + between(0, 12) : pick < 0.87 ? between(-14, 104) : between(134, 190); poop(u, v - between(120, 240), v, between(5, 12), true, v < 128);
+        }
+        raid = Math.max(0, raid - dt);
+        for (let n = drops.length - 1; n >= 0; n--) { const d = drops[n]; d.fall += 620 * dt; d.v += d.fall * dt; if (d.v >= d.to) { d.e.remove(); drops.splice(n, 1); splat(d.u, d.to, d.size, d.stays, d.wall); } else d.e.setAttribute("transform", `translate(${d.u.toFixed(1)} ${d.v.toFixed(1)}) scale(${(d.size / 9).toFixed(2)} ${(d.size / 9 * (1 + d.fall / 900)).toFixed(2)})`); }
+        for (let n = splats.length - 1; n >= 0; n--) {
+          const s = splats[n]; if (s.done && s.stays) continue; s.age += dt; const t = Math.min(1, s.age / 0.28), slide = 1 - Math.exp(-s.age * 1.6);
+          if (s.age < 4) { s.blob.setAttribute("transform", `scale(${(0.3 + 0.7 * t + 0.35 * Math.sin(Math.PI * t)).toFixed(2)} ${(0.3 + 0.7 * t).toFixed(2)})`); s.runs.forEach(r => r.e.setAttribute("d", `M${r.x.toFixed(1)} 0V${(r.long * slide).toFixed(1)}`)); } else s.done = true;
+          if (!s.stays && s.age > 22) { s.g.setAttribute("opacity", Math.max(0, 1 - (s.age - 22) / 3)); if (s.age > 25) { s.g.remove(); splats.splice(n, 1); } }
+        }
+      };
       const BODY = new Path2D(birds[1].g.children[0].getAttribute("d")), WING = new Path2D(birds[1].g.children[1].getAttribute("d"));
       const swarm = () => {      // hundreds of birds for a couple of seconds, on a canvas so that it stays smooth
         const svg = king.g.ownerSVGElement, q = svg.getBoundingClientRect(), k = q.height / (2 * H), over = document.createElement("canvas"), pen = over.getContext("2d"), LAST = 2.1, GONE = 1.3, rand = (a, b) => a + (b - a) * Math.random(), W = innerWidth, T = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
@@ -687,10 +715,10 @@
           const b = here[n], side = n % 4, p = b ? [q.left + q.width / 2 + b.p[0] * k, q.top + q.height / 2 + b.p[1] * k] : [side < 2 ? rand(0, W) : side === 2 ? -80 : W + 80, side > 1 ? rand(0, T) : side ? -80 : T + 80], near = n % 5 < 3;      // most mob the cursor, the rest fill the screen
           return { p, v: [rand(-200, 200), rand(-300, 0)], size: rand(1, near ? 2 : 3) * (W < 700 ? 0.72 : 1), wait: b ? rand(0, 0.15) : rand(0, 0.7), near, r: near ? 20 + wide * Math.random() : rand(0.1, 0.62), a: rand(0, 6.3), w: rand(1.6, 3.6) * (Math.random() < 0.5 ? -1 : 1), beat: rand(22, 34), top: rand(1100, 1900), face: 1 };
         }).sort((a, b) => a.size - b.size);
-        flock.forEach(b => { if (b !== king) { b.away = LAST + rand(0.4, 2); b.g.setAttribute("opacity", 0); } }); angry = LAST + 2;
+        flock.forEach(b => { if (b !== king) { b.away = LAST + rand(0.4, 2); b.g.setAttribute("opacity", 0); } }); angry = LAST + 2; raid = 2.4; const plops = [];
         let before = performance.now(), age = 0;
         const run = now => {
-          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; if (!svg.clientHeight) { age = Math.max(age, LAST); angry = Math.min(angry, 1); flock.forEach(b => { b.away = Math.min(b.away, 1); }); }
+          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; if (!svg.clientHeight) { age = Math.max(age, LAST); angry = Math.min(angry, 1); flock.forEach(b => { b.away = Math.min(b.away, 1); }); raid = 0; }
           pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, over.width, over.height); pen.lineWidth = 1.4; pen.lineJoin = "round"; pen.strokeStyle = INK;
           const ease = 1 - Math.exp(-6 * dt);
           for (const m of mob) {
@@ -706,6 +734,9 @@
             pen.fillStyle = "#b9bfc6"; pen.fill(BODY); pen.stroke(BODY);
             pen.translate(0, -4); pen.scale(1.3, 2.6 * Math.sin(age * m.beat + m.a) || 0.01); pen.fillStyle = "#7f8992"; pen.fill(WING); pen.stroke(WING);
           }
+          if (age > 0.3 && age < LAST + 0.4) for (let n = Math.floor(70 * dt + Math.random()); n > 0; n--) { const m = mob[Math.floor(Math.random() * mob.length)]; if (age > m.wait) plops.push({ x: m.p[0], y: m.p[1] + 6 * m.size, v: 60, r: 2.2 * m.size }); }
+          pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.fillStyle = POO; pen.lineWidth = 1;
+          for (const o of plops) { o.v += 1300 * dt; o.y += o.v * dt; if (o.y > T + 40) continue; pen.beginPath(); pen.ellipse(o.x, o.y, o.r, o.r * (1.3 + o.v / 700), 0, 0, 7); pen.fill(); pen.stroke(); }
           if (age < LAST + GONE) requestAnimationFrame(run); else over.remove();
         };
         requestAnimationFrame(run);
@@ -725,7 +756,7 @@
       return { home: () => [0, 40], draw(s, x, y, dt, active) {
         if (half !== s.half) {
           half = s.half; const wide = half > 420, k = wide ? 0.9 : 0.66, py = 160 - 200 * k, edge = wide ? half - 125 : half - 20;
-          portico.setAttribute("transform", `translate(0 ${py}) scale(${k})`); ground.setAttribute("d", `M${-edge} 160H${edge}`);
+          portico.setAttribute("transform", `translate(0 ${py}) scale(${k})`); mess.setAttribute("transform", `translate(0 ${py}) scale(${k})`); scale = k; low = half / k - 8; ground.setAttribute("d", `M${-edge} 160H${edge}`);
           spots = [[-150, -57], [-60, -83], [100, -72], [-280, -24], [-225, -24], [250, -24], [295, -24], [-120, 143], [-190, 156], [40, 130], [150, 169], [-40, 182], [215, 182]].map(([u, v]) => [u * k, py + v * k - 12, 0]);
           for (let gap = 60; spots.length < (wide ? 38 : 24);) { const p = [(r() * 2 - 1) * edge, 160 + r() * 48, 1]; if (spots.every(q => Math.hypot(p[0] - q[0], 2 * (p[1] - q[1])) > gap)) spots.push(p); else gap *= 0.99; }
           flock = birds.slice(0, wide ? 26 : 14); birds.forEach((b, i) => b.g.setAttribute("opacity", i < flock.length ? 1 : 0));
@@ -733,6 +764,10 @@
           const front = spots.map((_, n) => n).filter(n => spots[n][2] && Math.abs(spots[n][0]) < edge * 0.7 && !flock.some(b => b.spot === n)); if (front.length) { king.spot = front[0]; king.p = [...spots[king.spot]]; }
         }
         time += dt; bored -= dt; angry = Math.max(0, angry - dt);
+        if (!still.matches) {
+          digest(dt); urge -= dt;
+          if (urge <= 0 && !angry) { urge = between(0.8, 2.4); const ready = flock.filter(b => !b.away && !b.strain), high = ready.filter(b => b.t < 1 || !spots[b.spot][2]), from = high.length && Math.random() < 0.65 ? high : ready; if (from.length) from[Math.floor(Math.random() * from.length)].strain = 0.55; }
+        }
         const close = active ? Math.hypot(s.gx - king.p[0], s.gy - king.p[1] + 6) : 999, reach = half > 420 ? 34 : 46;
         if (!angry && close > reach + 30) armed = true;      // one swarm per visit, however long the cursor stays
         if (armed && !angry && close < reach && !still.matches) { armed = false; swarm(); }
@@ -750,8 +785,13 @@
           const up = b.t < 1, q = spots[b.spot];
           if (up) { b.t = Math.min(1, b.t + dt / b.long); const e = b.t * b.t * (3 - 2 * b.t); b.p = [b.from[0] + (q[0] - b.from[0]) * e, b.from[1] + (q[1] - b.from[1]) * e - 90 * Math.sin(Math.PI * e)]; b.since = time; }
           else if (q[2] && !still.matches) { const a = 0.5 + i % 4 * 0.1, w = time - (b.since || 0); b.p = [q[0] + 13 * Math.sin(w * a), q[1]]; b.way = Math.cos(w * a) < 0 ? -1 : 1; }
+          let squat = 0;
+          if (b.strain) {           // a little squat and a shake, then away it goes
+            b.strain = Math.max(0, b.strain - dt); squat = up ? 0 : Math.sin(Math.PI * Math.min(1, (0.55 - b.strain) / 0.55));
+            if (!b.strain) { const py = 160 - 200 * scale, u = (b.p[0] - b.way * 17) / scale, v = (b.p[1] + 5 - py) / scale, top = roof(u), floor = between(136, 196); if (!up && q[2]) poop(u, v, v + 9 / scale, between(3.5, 5), false, false); else if (v < top - 4 && Math.random() < 0.5) poop(u, v, top + 3, between(4, 7), false, top < 100); else if (v < 60 && Math.abs(u) < 300 && Math.random() < 0.4) poop(u, v, between(Math.max(v + 30, -10), 110), between(4, 7), false, true); else poop(u, v, floor, between(4, 7), false, false); }
+          }
           const nod = up ? 0 : 1.6 * Math.max(0, Math.sin(time * 5 + i * 2)) * (Math.sin(time * 0.8 + i) > 0 ? 1 : 0);
-          b.g.setAttribute("transform", `translate(${b.p[0].toFixed(1)} ${(b.p[1] + nod).toFixed(1)}) scale(${b.way * (b === king ? 1.6 : 1.15)} ${b === king ? 1.6 : 1.15})`);
+          b.g.setAttribute("transform", `translate(${b.p[0].toFixed(1)} ${(b.p[1] + nod + 3 * squat).toFixed(1)}) scale(${b.way * (b === king ? 1.6 : 1.15)} ${(b === king ? 1.6 : 1.15) * (1 - 0.16 * squat)}) rotate(${(squat * (9 + 5 * Math.sin(time * 45))).toFixed(1)})`);
           b.wing.setAttribute("transform", up ? `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(time * 26 + i)).toFixed(2)})` : ""); b.legs.setAttribute("opacity", up ? 0 : 1);
         });
         return !still.matches;
