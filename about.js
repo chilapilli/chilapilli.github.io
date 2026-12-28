@@ -659,32 +659,37 @@
       const king = birds[0]; into(king.g)("M5 -13L3 -23L8 -18L12 -26L15 -18L20 -22L18 -12Q11 -15 5 -13Z", "#ffd84d", { "stroke-width": 1.4 }); king.g.ownerSVGElement.append(king.g);
       const mouse = [0, 0]; for (const t of ["pointermove", "pointerdown"]) addEventListener(t, e => { mouse[0] = e.clientX; mouse[1] = e.clientY; }, { passive: true });
       let half = 0, spots = [], time = 0, flock = [], bored = 2.5, angry = 0, armed = true;
-      const swarm = () => {
-        const svg = king.g.ownerSVGElement, q = svg.getBoundingClientRect(), k = q.height / (2 * H), over = document.createElementNS(NS, "svg"), LAST = 7, rand = (a, b) => a + (b - a) * Math.random(); let W = innerWidth, T = innerHeight;
-        over.setAttribute("aria-hidden", "true"); over.setAttribute("class", "swarm"); over.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;overflow:hidden;pointer-events:none;z-index:9;fill:none;stroke-linecap:round;stroke-linejoin:round"; document.body.append(over);
-        const plain = birds[1].g.cloneNode(true); plain.removeAttribute("transform"); plain.setAttribute("opacity", 1); plain.children[2].remove();
-        const here = flock.filter(b => b !== king && !b.away), count = Math.round(clamp(W * T / 15000, 34, 84));
+      const BODY = new Path2D(birds[1].g.children[0].getAttribute("d")), WING = new Path2D(birds[1].g.children[1].getAttribute("d"));
+      const swarm = () => {      // hundreds of birds for a couple of seconds, on a canvas so that it stays smooth
+        const svg = king.g.ownerSVGElement, q = svg.getBoundingClientRect(), k = q.height / (2 * H), over = document.createElement("canvas"), pen = over.getContext("2d"), LAST = 2.1, GONE = 1.3, rand = (a, b) => a + (b - a) * Math.random(), W = innerWidth, T = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+        over.width = W * dpr; over.height = T * dpr; over.setAttribute("aria-hidden", "true"); over.setAttribute("class", "swarm"); over.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:9"; document.body.append(over);
+        const here = flock.filter(b => b !== king && !b.away), count = Math.round(clamp(W * T / 1600, 260, 900)), wide = Math.min(460, W * 0.6);
         const mob = Array.from({ length: count }, (_, n) => {
-          const g = plain.cloneNode(true), b = here[n], side = n % 4, p = b ? [q.left + q.width / 2 + b.p[0] * k, q.top + q.height / 2 + b.p[1] * k] : [side < 2 ? rand(0, W) : side === 2 ? -80 : W + 80, side > 1 ? rand(0, T) : side ? -80 : T + 80]; over.append(g);
-          const near = n % 5 < 3;      // most mob the cursor, the rest circle the whole screen
-          return { g, wing: g.children[1], p, v: [rand(-200, 200), rand(-300, 0)], size: (near ? rand(1.1, 2) : rand(1.6, 3.4)) * (W < 700 ? 0.72 : 1), wait: b ? rand(0, 0.3) : rand(0.1, 1.6), near, r: near ? rand(30, 190) : rand(0.25, 0.6), a: rand(0, 6.3), w: rand(1.4, 3) * (Math.random() < 0.5 ? -1 : 1), beat: rand(20, 30), top: rand(480, 820), face: 1 };
-        });
-        flock.forEach(b => { if (b !== king) { b.away = LAST + rand(0.2, 2.4); b.g.setAttribute("opacity", 0); } }); angry = LAST + 3;
+          const b = here[n], side = n % 4, p = b ? [q.left + q.width / 2 + b.p[0] * k, q.top + q.height / 2 + b.p[1] * k] : [side < 2 ? rand(0, W) : side === 2 ? -80 : W + 80, side > 1 ? rand(0, T) : side ? -80 : T + 80], near = n % 5 < 3;      // most mob the cursor, the rest fill the screen
+          return { p, v: [rand(-200, 200), rand(-300, 0)], size: rand(1, near ? 2 : 3) * (W < 700 ? 0.72 : 1), wait: b ? rand(0, 0.15) : rand(0, 0.7), near, r: near ? 20 + wide * Math.random() : rand(0.1, 0.62), a: rand(0, 6.3), w: rand(1.6, 3.6) * (Math.random() < 0.5 ? -1 : 1), beat: rand(22, 34), top: rand(1100, 1900), face: 1 };
+        }).sort((a, b) => a.size - b.size);
+        flock.forEach(b => { if (b !== king) { b.away = LAST + rand(0.4, 2); b.g.setAttribute("opacity", 0); } }); angry = LAST + 2;
         let before = performance.now(), age = 0;
         const run = now => {
-          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; W = innerWidth; T = innerHeight; if (!svg.clientHeight) { age = Math.max(age, LAST); angry = Math.min(angry, 1); flock.forEach(b => { b.away = Math.min(b.away, 1); }); }
+          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; if (!svg.clientHeight) { age = Math.max(age, LAST); angry = Math.min(angry, 1); flock.forEach(b => { b.away = Math.min(b.away, 1); }); }
+          pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, over.width, over.height); pen.lineWidth = 1.4; pen.lineJoin = "round"; pen.strokeStyle = INK;
+          const ease = 1 - Math.exp(-6 * dt);
           for (const m of mob) {
             if (age < m.wait) continue; m.a += m.w * dt; let to;
-            if (age > LAST) { const d = [m.p[0] - W / 2, m.p[1] - T / 2 - 1], n = Math.hypot(...d); to = [m.p[0] + d[0] / n * 900, m.p[1] + d[1] / n * 900 - 200]; }
+            if (age > LAST) { const d = [m.p[0] - W / 2, m.p[1] - T / 2 - 1], n = Math.hypot(...d) || 1; to = [m.p[0] + d[0] / n * 900, m.p[1] + d[1] / n * 900 - 200]; }
             else to = m.near ? [mouse[0] + m.r * Math.cos(m.a), mouse[1] + 0.8 * m.r * Math.sin(m.a * 1.3)] : [W / 2 + W * m.r * Math.cos(m.a * 0.7), T / 2 + T * m.r * Math.sin(m.a * 0.9 + m.r * 9)];
-            const dx = to[0] - m.p[0], dy = to[1] - m.p[1], far = Math.hypot(dx, dy) || 1, go = Math.min(m.top, far * 5), ease = 1 - Math.exp(-4.5 * dt);
+            const dx = to[0] - m.p[0], dy = to[1] - m.p[1], far = Math.hypot(dx, dy) || 1, go = Math.min(m.top, far * 5);
             m.v[0] += (dx / far * go - m.v[0]) * ease; m.v[1] += (dy / far * go - m.v[1]) * ease; m.p[0] += m.v[0] * dt; m.p[1] += m.v[1] * dt;
             if (Math.abs(m.v[0]) > 60) m.face = Math.sign(m.v[0]);
-            m.g.setAttribute("transform", `translate(${m.p[0].toFixed(1)} ${(m.p[1] + 4 * Math.sin(age * 9 + m.a)).toFixed(1)}) scale(${m.face * m.size} ${m.size}) rotate(${clamp(m.v[1] / 14, -30, 30).toFixed(1)})`); m.wing.setAttribute("transform", `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(age * m.beat + m.a)).toFixed(2)})`);
+            if (m.p[0] < -90 || m.p[0] > W + 90 || m.p[1] < -90 || m.p[1] > T + 90) continue;
+            const turn = clamp(m.v[1] / 22, -30, 30) * Math.PI / 180, c = Math.cos(turn) * m.size * dpr, z = Math.sin(turn) * m.size * dpr;
+            pen.setTransform(m.face * c, z, -m.face * z, c, m.p[0] * dpr, (m.p[1] + 4 * Math.sin(age * 9 + m.a)) * dpr);
+            pen.fillStyle = "#b9bfc6"; pen.fill(BODY); pen.stroke(BODY);
+            pen.translate(0, -4); pen.scale(1.3, 2.6 * Math.sin(age * m.beat + m.a) || 0.01); pen.fillStyle = "#7f8992"; pen.fill(WING); pen.stroke(WING);
           }
-          if (age < LAST + 2.4) requestAnimationFrame(run); else over.remove();
+          if (age < LAST + GONE) requestAnimationFrame(run); else over.remove();
         };
-        mob.forEach(m => m.g.setAttribute("transform", `translate(${m.p[0]} ${m.p[1]}) scale(${m.size})`)); requestAnimationFrame(run);
+        requestAnimationFrame(run);
       };
       const escape = b => {
         const { over, k, wide, tall, at } = pageLayer(b.g.ownerSVGElement), copy = b.g.cloneNode(true), [x0, y0] = at(...b.p), way = r() < 0.5 ? -1 : 1, x2 = way < 0 ? -70 : wide + 70, y2 = clamp(y0 - 260 + 620 * r(), 60, tall - 60), y1 = Math.min(tall - 40, y0 + (150 + 260 * r()) * k), x1 = x0 + way * wide * 0.08;
