@@ -309,12 +309,14 @@
       } };
     },
 
-    /* Nearest bus stop with a k-d tree. The map is cut into boxes, and any box further away than the best stop so far is skipped. */
+    /* Nearest bus stop with a k-d tree. The map is cut into boxes, and any box further away than the best stop so far is skipped.
+       The next bus on that stop's road hurries over, waits a moment and drives on. */
     stops(add) {
       const road = add("path", { "stroke-width": 9, opacity: 0.2 }), boxes = add("path", { "stroke-width": 1.2, opacity: 0.45 }), looked = add("path", { class: "tint strong" });
       const all = add("path", { "stroke-width": 8 }), walk = add("path", { "stroke-width": 4 }), ring = add("circle", { r: 13, "stroke-width": 4 }), you = add("circle", { r: 13, class: "ball" });
-      const buses = range(1, 9, 8).map(() => add("path", { class: "ball", d: "M-19 -9H15Q19 -9 19 -5V9H-19ZM-13 -4H-6M-2 -4H5M9 -4H14" })), text = add("text", { style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:22px" });
-      let half = 0, routes, points, tree, time = 0;
+      const cabs = range(1, 24, 23).map(() => add("path", { class: "ball", d: "M-19 -9H15Q19 -9 19 -5V9H-19ZM-13 -4H-6M-2 -4H5M9 -4H14" })), text = add("text", { style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:22px" }), here = add("text", { "text-anchor": "middle", style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:20px" });
+      here.textContent = "your bus is here";
+      let half = 0, routes, points, tree, buses, last;
       const build = (pts, x0, y0, x1, y1) => {
         const box = [x0, y0, x1, y1]; if (pts.length <= 3) return { box, pts };
         const axis = x1 - x0 > y1 - y0 ? 0 : 1, by = [...pts].sort((a, b) => a[axis] - b[axis]), m = by.length >> 1, cut = (by[m - 1][axis] + by[m][axis]) / 2;
@@ -326,12 +328,12 @@
       return { home: s => [0.12 * s.half, -52], draw(s, x, y, dt) {
         if (half !== s.half) {
           half = s.half; const across = Math.max(2, Math.round(half / 150));
-          routes = [...[-142, 4, 138].map((c, i) => u => [u, c + 30 * Math.sin(u / 95 + i * 2.1) + 14 * Math.sin(u / 41 + i)]), ...range(1, across, across - 1).map(i => u => [-half + (i - 0.5) * 2 * half / across + 34 * Math.sin(u / 80 + i * 1.8), u])].map((f, i) => ({ f, end: i < 3 ? half : 230 }));
-          points = routes.flatMap(({ f, end }, i) => { const out = []; for (let u = -end + 22 + i * 7 % 30; u < end - 10; u += 54) { const p = f(u); if (Math.abs(p[0]) < half - 8 && Math.abs(p[1]) < 222) out.push(p); } return out; });
+          routes = [...[-142, 4, 138].map((c, i) => u => [u, c + 30 * Math.sin(u / 95 + i * 2.1) + 14 * Math.sin(u / 41 + i)]), ...range(1, across, across - 1).map(i => u => [-half + (i - 0.5) * 2 * half / across + 34 * Math.sin(u / 80 + i * 1.8), u])].map((f, i) => ({ f, end: i < 3 ? half : 230, way: i % 2 ? -1 : 1 }));
+          buses = routes.flatMap((q, i) => { const long = 2 * q.end + 80, n = Math.max(1, Math.round(long / 420)); return Array.from({ length: n }, (_, k) => ({ i, long, at: (k + 0.5 + 0.13 * i % 0.4) * long / n - q.end - 40, v: 32, wait: 0, done: null })); }).slice(0, cabs.length); last = null;
+          points = routes.flatMap(({ f, end }, i) => { const out = []; for (let u = -end + 22 + i * 7 % 30; u < end - 10; u += 54) { const p = f(u); if (Math.abs(p[0]) < half - 8 && Math.abs(p[1]) < 222) out.push([p[0], p[1], i, u]); } return out; });
           tree = build(points, -half, -H, half, H);
           road.setAttribute("d", routes.map(({ f, end }) => line(range(-end - 10, end + 10, 90).map(f))).join("")); boxes.setAttribute("d", leaves(tree).map(n => rect(n.box)).join("")); all.setAttribute("d", dots(points));
         }
-        time += dt;
         const p = [x, y], seen = []; let near, best = Infinity, checked = 0;
         const search = n => {
           if (gap(n.box, p) >= best) return;
@@ -341,35 +343,85 @@
         search(tree);
         looked.setAttribute("d", seen.map(rect).join("")); walk.setAttribute("d", line([p, near]));
         ring.setAttribute("cx", near[0]); ring.setAttribute("cy", near[1]); you.setAttribute("cx", x); you.setAttribute("cy", y);
-        buses.forEach((e, i) => {
-          const q = routes[i]; if (!q) { e.setAttribute("opacity", 0); return; }
-          const span = 2 * q.end + 80, u = (i * 211 + 260 + time * (30 + i % 3 * 7)) % span - q.end - 40, w = i % 2 ? -u : u, a = q.f(w), b = q.f(w + (i % 2 ? -4 : 4));
-          const turn = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
-          e.setAttribute("opacity", 1); e.setAttribute("transform", `translate(${a[0].toFixed(1)} ${a[1].toFixed(1)}) rotate(${turn.toFixed(1)})${Math.abs(turn) > 90 ? " scale(1 -1)" : ""}`);
+        if (near !== last) { last = near; buses.forEach(b => { b.done = null; b.wait = 0; }); }
+        const road_ = routes[near[2]], goal = road_.way * near[3], ahead = b => { const a = ((goal - b.at) % b.long + b.long) % b.long; return a > b.long - 5 ? 0 : a; }, coming = buses.filter(b => b.i === near[2] && b.done !== near).sort((a, b) => ahead(a) - ahead(b))[0];
+        let arrived = false;
+        buses.forEach(b => {
+          let want = 32;
+          if (b === coming) {
+            want = Math.min(210, Math.sqrt(260 * Math.max(0, ahead(b))));
+            if (ahead(b) < 2) { b.at = goal; b.v = want = 0; b.wait += dt; arrived = true; if (b.wait > 3) { b.done = near; b.wait = 0; } }
+          }
+          for (const o of buses) if (o !== b && o.i === b.i) want = Math.min(want, Math.max(0, ((o.at - b.at + b.long) % b.long - 52) * 1.5));
+          b.v += (want - b.v) * Math.min(1, dt * 7); if (!still.matches) b.at += b.v * dt;
+          if (b.at > routes[b.i].end + 40) b.at -= b.long;
         });
+        cabs.forEach((e, n) => {
+          const b = buses[n]; if (!b) { e.setAttribute("opacity", 0); return; }
+          const q = routes[b.i], w = q.way * b.at, c = q.f(w), d = q.f(w + 4 * q.way), turn = Math.atan2(d[1] - c[1], d[0] - c[0]) * 180 / Math.PI;
+          e.setAttribute("opacity", 1); e.setAttribute("transform", `translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${turn.toFixed(1)})${Math.abs(turn) > 90 ? " scale(1 -1)" : ""}`);
+        });
+        const under = near[1] < -170 || near[1] >= y && near[1] < 185;
+        here.setAttribute("opacity", arrived ? 1 : 0); here.setAttribute("x", clamp(near[0], 95 - half, half - 95)); here.setAttribute("y", near[1] + (under ? 42 : -28));
         const left = x > half - 330; text.textContent = `checked ${checked} of ${points.length} stops`;
-        text.setAttribute("text-anchor", half < 420 ? "middle" : left ? "end" : "start"); text.setAttribute("x", half < 420 ? clamp(x, 125 - half, half - 125) : x + (left ? -26 : 26)); text.setAttribute("y", half < 420 ? (y < -150 ? y + 48 : y - 30) : clamp(y + 8, -200, 215));
+        text.setAttribute("text-anchor", half < 420 ? "middle" : left ? "end" : "start"); text.setAttribute("x", half < 420 ? clamp(x, 125 - half, half - 125) : x + (left ? -26 : 26)); text.setAttribute("y", half < 420 ? (under ? (y < -190 ? y + 40 : y - 26) : (y > 190 ? y - 26 : y + 40)) : clamp(y + 8, -200, 215));
         return !still.matches;
       } };
     },
 
-    /* A doner is a solid of revolution, so the meat left is the integral of pi r^2. The cursor is the knife. */
+    /* A doner is a solid of revolution, so the meat left is the integral of pi r^2. The cursor is the knife.
+       Cutting right through to the stick snaps it, and both halves fall out of the box and down the page. */
     kebab(add) {
       const N = 60, TOP = -168, LOW = 140, FULL = 40, body = add("path", { class: "tint strong" }), spit = add("path", { "stroke-width": 5 }), layers = add("path", { "stroke-width": 1.6, opacity: 0.55 }), grain = add("path", { "stroke-width": 5, opacity: 0.8 }), rim = add("path", { "stroke-width": 4 });
       const heap = add("path", { "stroke-width": 5 }), knife = add("path", { class: "ball", d: "M-4 -74Q9 -40 5 26H-4ZM-6 26H7L8 74Q1 80 -6 74Z" }), left = add("text", { "text-anchor": "middle" });
-      add("path", { class: "ball", d: "M-46 -168C-46 -204 -18 -208 0 -212C18 -208 46 -204 46 -168Z" }); add("path", { d: "M-24 -170C-24 -192 -10 -202 0 -210C10 -202 24 -192 24 -170M0 -170V-210", style: "stroke:#111;stroke-width:2" });
+      const onion = [add("path", { class: "ball", d: "M-46 -168C-46 -204 -18 -208 0 -212C18 -208 46 -204 46 -168Z" }), add("path", { d: "M-24 -170C-24 -192 -10 -202 0 -210C10 -202 24 -192 24 -170M0 -170V-210", style: "stroke:#111;stroke-width:2" })];
       const r = random(5), flecks = range(0, 69, 69).map(() => ({ a: r() * 2 * Math.PI, y: TOP + 12 + r() * (LOW - TOP - 34), w: 0.1 + r() * 0.16 })), Y = i => TOP + (LOW - TOP) * i / (N - 1);
-      let wide, whole, now, turn = 0, bits = [], fresh = 0, owed = 0;
+      let wide, whole, now, turn = 0, bits = [], fresh = 0, owed = 0, gone = 0;
       const shape = i => { const t = i / (N - 1); return (wide ? 1.12 : 1) * (152 - 74 * t - 14 * t * t + 2.4 * Math.sin(t * 61) + 1.6 * Math.sin(t * 97)) * Math.sqrt(Math.min(1, 0.5 + t * 7, 0.5 + (1 - t) * 7)); };
+      const snap = (at, push) => {
+        const svg = body.ownerSVGElement, page = document.documentElement, frame = svg.getBoundingClientRect(), k = frame.height / 460, ox = frame.left + frame.width / 2 + scrollX, oy = frame.top + frame.height / 2 + scrollY;
+        const floor = page.scrollHeight - 4, over = document.createElementNS(NS, "svg");
+        over.setAttribute("aria-hidden", "true"); over.style.cssText = `position:absolute;left:0;top:0;width:${page.clientWidth}px;height:${floor + 4}px;overflow:hidden;pointer-events:none;z-index:9;fill:none;stroke-linecap:round;stroke-linejoin:round`;
+        document.body.append(over);
+        const ledges = [...document.querySelectorAll("main p")].map(e => { const q = e.getBoundingClientRect(); return { top: q.top + scrollY, left: q.left + scrollX, right: q.right + scrollX }; });
+        const pieces = [[0, at, -200], [at, N - 1, 164]].map(([a, b, tip], n) => {
+          const g = document.createElementNS(NS, "g"), mid = (Y(a) + Y(b)) / 2, ids = range(a, b, b - a), cut = Y(at) + (n ? -14 : 14);
+          const put = (d, fill, stroke, width) => { const e = document.createElementNS(NS, "path"); e.setAttribute("d", d); e.setAttribute("style", `fill:${fill};stroke:${stroke};stroke-width:${width}`); e.setAttribute("transform", `translate(0 ${-mid})`); g.append(e); };
+          const edge = [...ids.map(i => [now[i], Y(i)]), ...ids.map(i => [-now[i], Y(i)]).reverse()], meat = line(edge) + "Z", stick = line([[0, cut], [0, tip]]);
+          put(stick, "none", "#111", 11); put(stick, "none", "#fff", 5); put(meat, "#777", "#111", 9); put(meat, "#777", "#fff", 3.5);
+          put(ids.filter(i => i % 4 === 2).map(i => line(range(-1, 1, 12).map(u => [now[i] * u, Y(i) + now[i] * 0.13 * Math.sqrt(1 - u * u)]))).join("") || "M0 0", "none", "#ccc", 1.6);
+          if (!n) put("M-46 -168C-46 -204 -18 -208 0 -212C18 -208 46 -204 46 -168Z", "#fff", "#111", 3);
+          over.append(g);
+          return { g, hull: [...edge, [0, tip], [0, cut]].map(p => [p[0] * k, (p[1] - mid) * k]), x: ox, y: oy + mid * k, vx: n ? push * 70 : -push * 130, vy: n ? -60 : -330, a: 0, w: n ? push * 1.6 : -push * 2.4, hit: new Set(), down: false };
+        });
+        let before = performance.now(), age = 0;
+        const fall = t => {
+          const dt = clamp((t - before) / 1000, 0, 0.04); before = t; age += dt;
+          for (const p of pieces) {
+            if (p.down) { const flat = Math.PI * (Math.floor(p.a / Math.PI) + 0.5); p.w += ((flat - p.a) * 60 - p.w * 9) * dt; p.vx *= Math.exp(-3 * dt); }
+            const was = p.low ?? -1e9; p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.w * dt;
+            const c = Math.cos(p.a), q = Math.sin(p.a); p.low = p.y + Math.max(...p.hull.map(h => h[0] * q + h[1] * c));
+            for (const l of ledges) if (!p.hit.has(l) && p.vy > 0 && was <= l.top && p.low > l.top && p.x > l.left && p.x < l.right) { p.hit.add(l); p.vy *= -0.38; p.w += p.vx > 0 ? 1.4 : -1.4; }
+            if (p.low > floor) { p.y -= p.low - floor; p.low = floor; p.vy = p.vy > 120 ? p.vy * -0.3 : 0; p.down = true; }
+            p.g.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(p.a * 180 / Math.PI).toFixed(1)}) scale(${k.toFixed(3)})`);
+          }
+          over.style.opacity = clamp(9 - age, 0, 1);
+          if (age < 9) requestAnimationFrame(fall); else over.remove();
+        };
+        requestAnimationFrame(fall);
+      };
       const volume = v => v.reduce((a, q) => a + q * q, 0);
       return { home: () => [186, -50], draw(s, x, y, dt, active) {
         const w = s.half > 420; if (w !== wide) { wide = w; whole = range(0, N - 1, N - 1).map(shape); now = [...whole]; bits = []; }
         let cutting = false;
-        if (fresh > 0) { fresh -= dt; now = now.map((v, i) => v + (whole[i] - v) * (1 - Math.exp(-4 * dt))); if (fresh <= 0) { now = [...whole]; bits = []; } }
+        if (gone > 0) { gone -= dt; if (gone <= 0) { fresh = 1.6; bits = []; } }
+        else if (fresh > 0) { fresh -= dt; now = now.map((v, i) => v + (whole[i] - v) * (1 - Math.exp(-4 * dt))); if (fresh <= 0) { now = [...whole]; bits = []; } }
         else if (active) {
           const before = volume(now), away = Math.max(9, Math.abs(x));
           now = now.map((v, i) => { const near = Math.exp(-(((Y(i) - y) / 30) ** 2)); return v > away && near > 0.05 ? Math.max(away, v - 190 * near * dt) : v; });
-          const lost = before - volume(now); cutting = lost > 0;
+          const at = now.findIndex((v, i) => i > 4 && i < N - 5 && v <= 9.5 && Math.abs(Y(i) - y) < 6);
+          if (at > 0 && Math.abs(x) < 14) { if (!still.matches) snap(at, x < 0 ? -1 : 1); now = now.map(() => 0); gone = 1.8; owed = 0; }
+          const lost = gone > 0 ? 0 : before - volume(now); cutting = lost > 0;
           owed += lost; const each = volume(whole) / 260;
           while (owed > each) { owed -= each; bits.push({ x: Math.sign(x || 1) * (away + 6), y: y + (r() - 0.5) * 40, to: Math.sign(x || 1) * (26 + r() * 150), end: 154 - r() * 16, tilt: (r() - 0.5) * 1.6, t: 0 }); if (bits.length > 200) bits.shift(); }
         }
@@ -379,15 +431,16 @@
         heap.setAttribute("opacity", bits.length ? 1 : 0);
         const side = k => now.map((v, i) => [k * v, Y(i)]), outline = line([...side(1), ...side(-1).reverse()]) + "Z";
         body.setAttribute("d", outline); rim.setAttribute("d", outline);
-        spit.setAttribute("d", `M0 -212V-226M0 ${LOW}V164M-196 164H196`);
+        spit.setAttribute("d", gone > 0 ? "M-196 164H196" : `M0 -212V-226M0 ${fresh > 0 ? -168 : LOW}V164M-196 164H196`);
+        for (const e of [body, rim, layers, grain, ...onion]) e.setAttribute("opacity", gone > 0 ? 0 : e === layers ? 0.55 : e === grain ? 0.8 : 1);
         const radius = v => { const i = clamp((v - TOP) / (LOW - TOP) * (N - 1), 0, N - 1.001), k = Math.floor(i); return now[k] + (now[k + 1] - now[k]) * (i - k); };
         layers.setAttribute("d", range(1, 13, 12).map(k => { const v = TOP + k * (LOW - TOP) / 14, q = radius(v); return line(range(-1, 1, 24).map(u => [q * u, v + q * 0.13 * Math.sqrt(1 - u * u) + 2.2 * Math.sin(u * 9 + k * 2)])); }).join(""));
         grain.setAttribute("d", flecks.map(f => { const a = f.a + turn, b = a + f.w; if (Math.sin(a) < 0.12 || Math.sin(b) < 0.12) return ""; const q = radius(f.y), at = t => [q * Math.cos(t), f.y + q * 0.13 * Math.sin(t)]; return line([at(a), at((a + b) / 2), at(b)]); }).join(""));
         const many = Math.round(FULL * volume(now) / volume(whole));
-        if (many < 3 && fresh <= 0) fresh = 1.6;
-        left.textContent = fresh > 0 ? "putting a new one on" : `${many} kebabs left`; left.setAttribute("x", 0); left.setAttribute("y", 204);
+        if (many < 3 && fresh <= 0 && gone <= 0) fresh = 1.6;
+        left.textContent = gone > 0 ? "oops" : fresh > 0 ? "putting a new one on" : `${many} kebabs left`; left.setAttribute("x", 0); left.setAttribute("y", 204);
         knife.setAttribute("transform", `translate(${x} ${y})${x < 0 ? " scale(-1 1)" : ""} rotate(-8)`);
-        return !still.matches || cutting || falling || fresh > 0;
+        return !still.matches || cutting || falling || fresh > 0 || gone > 0;
       } };
     },
 
@@ -423,6 +476,63 @@
         }
         ball.setAttribute("transform", `translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${spin.toFixed(0)}) scale(${big.toFixed(2)})`);
         return true;
+      } };
+    },
+
+    /* The Portico and Jeremy Bentham in his glass case. His eyes follow the cursor, he lifts his hat when it comes close, and it scares the pigeons. */
+    ucl(add) {
+      const INK = "#17110f", group = () => add("g"), into = g => (d, fill, more = {}) => { const e = add(d === "o" ? "ellipse" : "path", { fill, stroke: INK, "stroke-width": 2, ...more }); if (d !== "o") e.setAttribute("d", d); g.append(e); return e; };
+      const portico = group(), stone = into(portico), W = "#fff", thin = { stroke: W, "stroke-width": 2.4 };
+      stone("M-70 -118C-70 -176 -32 -196 0 -198C32 -196 70 -176 70 -118ZM-82 -118H82V-98H-82ZM0 -198V-214M-36 -186C-46 -166 -48 -140 -48 -118M36 -186C46 -166 48 -140 48 -118M0 -198V-118", "none", thin);
+      stone("M-196 -44L0 -100L196 -44ZM-150 -52L0 -92L150 -52Z", "#111", thin); stone("M-200 -44H200V-24H-200Z", "#111", thin); stone("M-310 -24H-200V130H-310ZM200 -24H310V130H200Z", "#111", thin);
+      stone("M-292 6H-262V60H-292ZM-248 6H-218V60H-248ZM218 6H248V60H218ZM262 6H292V60H262Z", "none", { ...thin, "stroke-width": 1.8 });
+      stone(range(0, 9, 9).map(i => { const c = -180 + i * 40; return `M${c - 9} -20H${c + 9}M${c - 7} -20V126M${c + 7} -20V126M${c - 10} 126H${c + 10}`; }).join(""), "none", { ...thin, "stroke-width": 2.2 });
+      stone(range(0, 5, 5).map(i => `M${-205 - i * 12} ${130 + i * 13}H${205 + i * 12}`).join("") + "M-330 200H330", "none", thin);
+      const box = group(), man = into(box), head = group(), face = into(head), hat = group(), straw = into(hat), glass = group(), shine = into(glass);
+      man("M-112 -212H112V200H-112Z", "#262220", { stroke: "none" }); man("M-66 -52H66V60H-66ZM-78 118H78V136H-78ZM-78 136H-64V198H-78ZM64 136H78V198H64Z", "#7a4c2d");
+      man("M-50 116C-52 146 -48 166 -46 188H-22C-20 166 -14 146 -14 116ZM50 116C52 146 48 166 46 188H22C20 166 14 146 14 116Z", "#f1ece2"); man("M-50 184H-18V198H-60C-62 190 -56 186 -50 184ZM50 184H18V198H60C62 190 56 186 50 184Z", "#241c19");
+      man("M-30 -46C-62 -40 -78 -18 -82 20C-86 60 -86 90 -76 118H76C86 90 86 60 82 20C78 -18 62 -40 30 -46Z", "#5a3d2c"); man("M-20 -46L-26 84H26L20 -46Z", "#cdb98f"); man("M-10 76C-34 70 -62 80 -64 104C-66 128 -52 138 -34 138C-14 138 -6 124 -4 104ZM10 76C34 70 62 80 64 104C66 128 52 138 34 138C14 138 6 124 4 104Z", "#d9c7a2");
+      man("M-16 -50C-24 -34 -20 -10 -10 6L0 14L10 6C20 -10 24 -34 16 -50Z", "#fbf7ef"); man("M-9 -28Q0 -20 9 -28M-9 -14Q0 -6 9 -14", "none", { "stroke-width": 1.5 }); man("M0 28V30M0 46V48M0 64V66", "none", { "stroke-width": 5 });
+      man("M-60 0C-58 34 -62 60 -44 92M60 0C58 34 62 60 44 92", "none"); man("M72 196L34 66", "none", { stroke: "#a87842", "stroke-width": 7 });
+      man("M-60 88C-62 76 -34 74 -28 86C-24 100 -34 110 -46 108C-56 106 -60 100 -60 88ZM60 88C62 76 34 74 28 86C24 100 34 110 46 108C56 106 60 100 60 88Z", "#efe6d2");
+      face("M-32 -134C-54 -118 -56 -76 -46 -48C-36 -44 -26 -50 -24 -60H24C26 -50 36 -44 46 -48C56 -76 54 -118 32 -134Z", "#e9e4da"); face("M-30 -128C-34 -100 -30 -72 -14 -60C-6 -54 6 -54 14 -60C30 -72 34 -100 30 -128Z", "#e9b896");
+      face("M-19 -112Q-12 -117 -5 -112M19 -112Q12 -117 5 -112", "none", { stroke: "#b9aea0", "stroke-width": 3.4 }); face("M0 -100C-3 -92 -6 -86 -3 -84H4", "none", { stroke: "#a9704f" });
+      const smile = face("M-9 -73Q0 -69 9 -73", "none", { stroke: "#8c4a35", "stroke-width": 2.6 });
+      const eyes = [-12, 12].map(c => [face("o", "#fff", { cx: c, cy: -101, rx: 7, ry: 5.6, "stroke-width": 1.4 }), face("o", "#2d4a63", { cx: c, cy: -101, rx: 3.3, ry: 3.3, stroke: "none" }), c]);
+      straw("M-31 -134C-34 -160 -28 -176 0 -177C28 -176 34 -160 31 -134Z", "#dcb865"); straw("M-32 -146Q0 -138 32 -146L31 -134Q0 -126 -31 -134Z", "#3a2b22"); straw("M-64 -134C-40 -124 40 -124 64 -134C60 -142 44 -140 31 -136Q0 -128 -31 -136C-44 -140 -60 -142 -64 -134Z", "#e8c778");
+      shine("M-112 -212H112V200H-112Z", "none", { stroke: W, "stroke-width": 5 }); shine("M-92 -120L-40 -196M-92 -86L-70 -118M60 178L96 126", "none", { stroke: W, "stroke-width": 3, opacity: 0.35 });
+      const hello = add("text"); hello.textContent = "good day";
+      const r = random(31), birds = range(1, 7, 6).map(() => { const g = group(), draw = into(g), look = { "stroke-width": 1.4 }; draw("M-13 2C-10 -8 2 -9 7 -10C8 -16 16 -16 17 -10L22 -8L16 -6C14 4 4 8 -4 6L-18 8Z", "#b9bfc6", look); return { g, wing: draw("M-6 -3C-2 -8 6 -6 6 -1C2 4 -8 4 -12 4Z", "#7f8992", look), legs: draw("M0 6V12M4 6V12", "none", { stroke: "#e08a72", "stroke-width": 2 }) }; });
+      let half = 0, spots = [], time = 0, lift = 0, ox = 0;
+      return { home: () => [0, 40], draw(s, x, y, dt, active) {
+        if (half !== s.half) {
+          half = s.half; const wide = half > 420, k = wide ? Math.min(1, (half - 60) / 560) : 0.78; ox = wide ? Math.min(250, half - 240) : 0;
+          const px = wide ? ox - 132 - 310 * k : 0, py = 200 * (1 - k); portico.setAttribute("transform", `translate(${px} ${py}) scale(${k})`); portico.setAttribute("opacity", wide ? 0.9 : 0.45);
+          for (const g of [box, glass]) g.setAttribute("transform", `translate(${ox} 0)`);
+          const on = (u, v) => [px + u * k, py + v * k - 12];
+          spots = (wide ? [on(-150, -57), on(120, -65), on(-280, -24), on(-230, 156), on(-120, 143), on(-30, 169), on(90, 182), on(180, 156), on(270, -24), on(-300, 200), on(30, 130), on(-190, 200)] : [[-200, 188], [-165, 188], [-138, 188], [138, 188], [168, 188], [200, 188], on(-260, -24), on(260, -24), on(230, 156), on(-230, 156)]);
+          birds.forEach((b, i) => { b.spot = i * 2 % spots.length; if (birds.slice(0, i).some(o => o.spot === b.spot)) b.spot = spots.findIndex((_, n) => !birds.slice(0, i).some(o => o.spot === n)); b.p = [...spots[b.spot]]; b.t = 1; b.way = r() < 0.5 ? -1 : 1; });
+        }
+        time += dt;
+        const hx = ox, hy = -112, look = active ? [x - hx, y - hy + 10] : [90 * Math.sin(time * 0.7), 20], far = Math.hypot(...look) || 1, near = active && Math.hypot(x - hx, y - hy) < 105;
+        lift += ((near ? 1 : 0) - lift) * (still.matches ? 1 : 1 - Math.exp(-9 * dt));
+        const lean = [look[0] / far * Math.min(4, far / 40), look[1] / far * Math.min(3, far / 50)], shut = !still.matches && time % 3.7 < 0.14;
+        head.setAttribute("transform", `translate(${ox + lean[0]} ${lean[1]})`); hat.setAttribute("transform", `translate(${ox + lean[0] + 6 * lift} ${lean[1] - 27 * lift}) rotate(${10 * lift} 0 -134)`);
+        const g = Math.min(1, far / 30); eyes.forEach(([white, iris, c]) => { white.setAttribute("ry", shut ? 0.6 : 5.6); iris.setAttribute("ry", shut ? 0 : 3.3); iris.setAttribute("cx", c + 3.4 * g * look[0] / far); iris.setAttribute("cy", -101 + 2.2 * g * look[1] / far); });
+        smile.setAttribute("d", `M-9 ${-73 - 2 * lift}Q0 ${-69 + 5 * lift} 9 ${-73 - 2 * lift}`);
+        hello.setAttribute("x", ox + (half > 420 ? 126 : 118)); hello.setAttribute("y", -150); hello.setAttribute("opacity", lift.toFixed(2)); hello.setAttribute("style", `font-size:${half > 420 ? 26 : 22}px`);
+        birds.forEach((b, i) => {
+          if (b.t >= 1 && !still.matches && (active && Math.hypot(x - b.p[0], y - b.p[1]) < 62 || r() < dt * 0.03)) {
+            const free = spots.map((_, n) => n).filter(n => !birds.some(o => o.spot === n) && (!active || Math.hypot(x - spots[n][0], y - spots[n][1]) > 110));
+            if (free.length) { b.spot = free[Math.floor(r() * free.length)]; b.from = [...b.p]; b.t = 0; b.way = spots[b.spot][0] < b.p[0] ? -1 : 1; b.long = 0.7 + Math.hypot(spots[b.spot][0] - b.p[0], spots[b.spot][1] - b.p[1]) / 420; }
+          }
+          const up = b.t < 1;
+          if (up) { b.t = Math.min(1, b.t + dt / b.long); const q = spots[b.spot], e = b.t * b.t * (3 - 2 * b.t); b.p = [b.from[0] + (q[0] - b.from[0]) * e, b.from[1] + (q[1] - b.from[1]) * e - 70 * Math.sin(Math.PI * e)]; }
+          const nod = up ? 0 : 1.6 * Math.max(0, Math.sin(time * 5 + i * 2)) * (Math.sin(time * 0.8 + i) > 0 ? 1 : 0);
+          b.g.setAttribute("transform", `translate(${b.p[0].toFixed(1)} ${(b.p[1] + nod).toFixed(1)}) scale(${b.way * 1.15} 1.15)`);
+          b.wing.setAttribute("transform", up ? `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(time * 26 + i)).toFixed(2)})` : ""); b.legs.setAttribute("opacity", up ? 0 : 1);
+        });
+        return !still.matches || Math.abs((near ? 1 : 0) - lift) > 0.01;
       } };
     },
 
@@ -563,46 +673,39 @@
       } };
     },
 
-    /* Cherenkov radiation: a particle that outruns its own light leaves the wavefronts piled up along a cone. */
-    light(add) {
-      const LIGHT = 120, FAST = 270, LIFE = 3.4, EVERY = 0.075;
-      const waves = range(1, 48, 47).map(() => add("circle", { "stroke-width": 2.4, opacity: 0 })), dot = add("circle", { r: 11, class: "ball" });
-      let p, sent = [], wait = 0, half = 0;
-      const pass = () => { p = [half * 0.62, 0]; sent = range(1, 45, 44).map(i => ({ x: p[0] - FAST * EVERY * i, y: 0, age: EVERY * i })); };
-      return { home: () => [0, 0], draw(s, x, y, dt, active) {
-        if (half !== s.half) { half = s.half; pass(); }
-        if (still.matches) { if (active) { const d = [s.gx - p[0], s.gy - p[1]]; p = [s.gx, s.gy]; sent.forEach(e => { e.x += d[0]; e.y += d[1]; }); } }
-        else {
-          sent.forEach(e => { e.age += dt; }); sent = sent.filter(e => e.age < LIFE);
-          if (active) {
-            const dx = s.gx - p[0], dy = s.gy - p[1], d = Math.hypot(dx, dy), go = Math.min(d, Math.min(d * 7, 620) * dt);
-            if (d > 0.01) p = [p[0] + dx / d * go, p[1] + dy / d * go];
-          } else {
-            p = [p[0] + FAST * dt, p[1] * Math.exp(-1.5 * dt)];
-            if (p[0] > half + LIGHT * 1.6) p[0] = -half - 30;
-          }
-          wait -= dt; if (wait <= 0) { sent.unshift({ x: p[0], y: p[1], age: 0 }); wait = EVERY; }
-        }
-        waves.forEach((c, i) => {
-          const e = sent[i]; if (!e) { c.setAttribute("opacity", 0); return; }
-          c.setAttribute("cx", e.x); c.setAttribute("cy", e.y); c.setAttribute("r", LIGHT * e.age); c.setAttribute("opacity", 0.95 * (1 - e.age / LIFE) ** 1.2);
-        });
-        dot.setAttribute("cx", p[0]); dot.setAttribute("cy", p[1]);
-        return !still.matches;
-      } };
-    },
-
-    /* Newton's law of cooling, T = 20 + 73 exp(-kt), with k chosen so that the curve goes through the cursor. */
+    /* Newton's law of cooling, T = 20 + 73 exp(-kt), with k chosen so that the curve goes through the cursor.
+       Next to it a pour-over drips into a jug, which steams more the hotter the coffee is. */
     coffee(add) {
       const ROOM = 20, START = 93, END = 40;
       const band = add("rect", { class: "tint" }), axis = add("path", { "stroke-width": 1.6 }), room = add("path", { "stroke-dasharray": "2 9" });
       const curve = add("path", { "stroke-width": 5 }), dot = add("path", { "stroke-width": 22 }), read = add("text"), drink = add("text", { "text-anchor": "middle", style: "font-size:19px" });
       const hot = add("text", { style: "font-size:19px;font-weight:400" }), cold = add("text", { "text-anchor": "end", style: "font-size:19px;font-weight:400" });
       hot.textContent = "93°C"; cold.textContent = "room temperature";
+      const set = add("g"), on = (tag, attrs) => { const e = add(tag, attrs); set.append(e); return e; };
+      const FLOOR = 178, LIP = 14, wall = v => 34 + 40 * Math.min(1, (v - LIP) / 95), BREW = 26;
+      const coffee = on("path", { class: "tint", style: "fill-opacity:.85" }), slurry = on("path", { class: "tint strong" }), stream = on("path", { "stroke-width": 3.4 }), steam = on("path", { "stroke-width": 3 });
+      on("path", { "stroke-width": 3.4, d: line([...range(LIP, FLOOR, 30).map(v => [-wall(v), v]), ...range(FLOOR, LIP, 30).map(v => [wall(v), v])]) + "M66 74C108 62 112 146 74 146" });
+      on("path", { "stroke-width": 3.4, d: "M-72 -112L-17 -6H17L72 -112ZM-56 0H56M70 -94C100 -100 98 -58 52 -62" }); on("path", { "stroke-width": 1.6, opacity: 0.6, d: "M-44 -108L-10 -14M-15 -108L-3 -14M15 -108L3 -14M44 -108L10 -14" });
+      const spout = on("path", { "stroke-width": 9, d: "M0 -186C-4 -204 -22 -206 -38 -196S-66 -176 -90 -178" }), beads = range(0, 3, 3).map(() => on("path", { class: "tint", style: "fill-opacity:1", d: "M0 -9C5 -2 6 1 6 4A6 6 0 0 1 -6 4C-6 1 -5 -2 0 -9Z" })), splash = on("path", { "stroke-width": 2.4 });
+      let clock = 9;
+      const brew = (dt, T) => {
+        clock = (clock + dt) % (BREW + 6);
+        const full = clock < BREW ? clock / BREW : clock < BREW + 4 ? 1 : 1 - (clock - BREW - 4) / 2, level = FLOOR - 6 - full * 118, pouring = clock < BREW - 4, dripping = clock < BREW, sway = 26 * Math.sin(clock * 1.5);
+        coffee.setAttribute("d", line([...range(level, FLOOR, 24).map(v => [-wall(v), v]), ...range(FLOOR, level, 24).map(v => [wall(v), v])]) + "Z");
+        const wet = pouring ? Math.min(1, 0.45 + clock * 0.3) : Math.max(0, (BREW - clock) / 4), top = -8 - 78 * wet, w = 17 + 55 * (-6 - top) / 106;
+        slurry.setAttribute("d", wet && dripping ? `M${-w} ${top}Q0 ${top + 5} ${w} ${top}L17 -6H-17Z` : "M0 0");
+        spout.setAttribute("transform", `translate(${sway} ${pouring ? 0 : -8})`); stream.setAttribute("d", `M${sway} -182V${top}`); stream.setAttribute("opacity", pouring ? 1 : 0);
+        beads.forEach((e, i) => { const u = (clock * 1.25 + i / 4) % 1, v = 6 + (level - 6) * u * u; e.setAttribute("opacity", dripping ? 1 : 0); e.setAttribute("transform", `translate(0 ${v}) scale(${Math.min(1, 0.3 + u * 4)})`); });
+        const ring = (clock * 5) % 1; splash.setAttribute("d", `M${-8 - 26 * ring} ${level + 1}H${8 + 26 * ring}`); splash.setAttribute("opacity", dripping ? 1 - ring : 0);
+        const hot = clamp((T - 30) / 60, 0, 1);
+        steam.setAttribute("opacity", 0.15 + 0.75 * hot); steam.setAttribute("d", [-52, 0, 52].map((c, i) => { const base = i === 1 ? -120 : -128, tall = 8 + 46 * hot; return line(range(0, 1, 14).map(u => [c + 9 * u * Math.sin(u * 6 - clock * 2.6 + i * 2), base - tall * u])); }).join(""));
+      };
       const Y = T => 172 - (T - ROOM) / (START - ROOM) * 340;
-      return { home: s => [-0.35 * s.half, Y(58)], draw(s, x, y) {
-        const m = s.half > 420 ? 125 : 24, w = 2 * (s.half - m), X = t => -s.half + m + t / END * w;
-        const T = clamp(ROOM + (172 - y) / 340 * (START - ROOM), 23, 91), t = clamp((x + s.half - m) / w * END, 1, END - 0.5);
+      const plot = s => s.half > 420 ? [-s.half + 370, s.half - 125] : [-s.half + 152, s.half - 16];
+      return { home: s => { const [a, b] = plot(s); return [a + 0.32 * (b - a), Y(58)]; }, draw(s, x, y, dt) {
+        const roomy = s.half > 420, [from, to] = plot(s), w = to - from, X = t => from + t / END * w;
+        const T = clamp(ROOM + (172 - y) / 340 * (START - ROOM), 23, 91), t = clamp((x - from) / w * END, 1, END - 0.5);
+        set.setAttribute("transform", roomy ? `translate(${-s.half + 232} 14) scale(1)` : `translate(${-s.half + 72} 8) scale(.78)`); brew(still.matches ? 0 : dt, T);
         const k = -Math.log((T - ROOM) / (START - ROOM)) / t, when = T => -Math.log((T - ROOM) / (START - ROOM)) / k;
         const a = Math.min(when(65), END), b = Math.min(when(50), END);
         band.setAttribute("x", X(a)); band.setAttribute("y", Y(START)); band.setAttribute("width", Math.max(0, X(b) - X(a))); band.setAttribute("height", Y(ROOM) - Y(START));
@@ -613,10 +716,10 @@
         dot.setAttribute("d", dots([[X(t), Y(T)]]));
         const left = X(t) > s.half - 290;
         read.textContent = `${Math.round(T)}°C after ${Math.round(t)} min`;
-        read.setAttribute("text-anchor", left ? "end" : "start"); read.setAttribute("x", X(t) + (left ? -20 : 20)); read.setAttribute("y", Math.max(-150, Y(T) + (left ? 40 : -18)));
+        read.setAttribute("text-anchor", left ? "end" : "start"); read.setAttribute("x", left ? Math.max(X(t) - 20, from + 236) : X(t) + 20); read.setAttribute("y", Math.max(-150, Y(T) + (left ? 40 : -18)));
         hot.setAttribute("x", X(0) + 8); hot.setAttribute("y", Y(START) - 12);
         cold.setAttribute("x", X(END)); cold.setAttribute("y", Y(ROOM) + 21);
-        return false;
+        return !still.matches;
       } };
     }
   };
