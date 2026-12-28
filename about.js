@@ -737,9 +737,35 @@
           if (age > 0.3 && age < LAST + 0.4) for (let n = Math.floor(70 * dt + Math.random()); n > 0; n--) { const m = mob[Math.floor(Math.random() * mob.length)]; if (age > m.wait) plops.push({ x: m.p[0], y: m.p[1] + 6 * m.size, v: 60, r: 2.2 * m.size }); }
           pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.fillStyle = POO; pen.lineWidth = 1;
           for (const o of plops) { o.v += 1300 * dt; o.y += o.v * dt; if (o.y > T + 40) continue; pen.beginPath(); pen.ellipse(o.x, o.y, o.r, o.r * (1.3 + o.v / 700), 0, 0, 7); pen.fill(); pen.stroke(); }
-          if (age < LAST + GONE) requestAnimationFrame(run); else over.remove();
+          if (age < LAST + GONE) requestAnimationFrame(run); else { over.remove(); settle(); }
         };
         requestAnimationFrame(run);
+      };
+      /* Once there has been a swarm, one of them stays behind. It stands on the top right corner of the black box, whatever slide is showing. */
+      let lodger = null;
+      const settle = () => {
+        if (lodger) return;
+        const box = document.querySelector(".stage"), nest = document.createElementNS(NS, "svg"), g = birds[1].g.cloneNode(true), TAU = Math.PI * 2; lodger = nest;
+        nest.setAttribute("aria-hidden", "true"); nest.setAttribute("class", "lodger"); nest.setAttribute("viewBox", "-110 -60 130 60"); nest.style.cssText = "position:absolute;right:0;bottom:100%;top:auto;left:auto;margin:0;overflow:visible;pointer-events:none;z-index:7;fill:none;stroke-linecap:round;stroke-linejoin:round;cursor:default";
+        g.setAttribute("opacity", 0); nest.append(g); box.append(nest);
+        const [, wing, legs] = g.children, body = document.createElementNS(NS, "g"); g.prepend(body); body.append(g.children[1], wing);
+        let x = -20, to = -20, way = -1, age = 0, wait = 1.5, peck = 0, walk = 0, before = performance.now();
+        const small = matchMedia("(max-width:800px)"), size = () => { nest.style.width = small.matches ? "137px" : "195px"; nest.style.height = small.matches ? "63px" : "90px"; to = Math.max(to, small.matches ? -32 : -75); }; size(); small.addEventListener("change", size);
+        const live = now => {
+          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; const land = Math.min(1, age / 1.5), e = 1 - (1 - land) ** 2; let y = 0, bob = 0, tip = 0;
+          if (land < 1) { y = -230 * (1 - e) ; tip = 12 * (1 - e); wing.setAttribute("transform", `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(age * 27)).toFixed(2)})`); legs.setAttribute("opacity", land > 0.8 ? 1 : 0); }
+          else {
+            wing.setAttribute("transform", ""); legs.setAttribute("opacity", 1);
+            if (Math.abs(to - x) > 0.5) { way = Math.sign(to - x); x += way * Math.min(Math.abs(to - x), 15 * dt); walk += dt * 11; bob = -0.9 * Math.abs(Math.sin(walk)); tip = 4 * Math.sin(walk); }
+            else if (peck > 0) { peck -= dt; tip = 30 * Math.max(0, Math.sin((1.2 - peck) * TAU / 0.6)); }
+            else if ((wait -= dt) < 0) { wait = 1 + 3.5 * Math.random(); const pick = Math.random(); if (pick < 0.5) to = small.matches ? -32 + 26 * Math.random() : -75 + 72 * Math.random(); else if (pick < 0.8) peck = 1.2; else way = -way; }
+          }
+          const s = 1.15, fly = land < 1 ? 150 * (1 - e) : 0;
+          g.setAttribute("opacity", 1); g.setAttribute("transform", `translate(${(x - fly).toFixed(2)} ${(y - 13 * s).toFixed(2)}) scale(${(land < 1 ? 1 : way) * s} ${s})`); body.setAttribute("transform", `translate(0 ${bob.toFixed(2)}) rotate(${tip.toFixed(1)} 2 6)`);
+          const step = Math.abs(to - x) > 0.5 && land === 1 ? 2.4 * Math.sin(walk) : 0; legs.setAttribute("d", `M0 5L${step.toFixed(1)} 12M4 5L${(4 - step).toFixed(1)} 12`);
+          requestAnimationFrame(live);
+        };
+        requestAnimationFrame(live);
       };
       const escape = b => {
         const { over, k, wide, tall, at } = pageLayer(b.g.ownerSVGElement), copy = b.g.cloneNode(true), [x0, y0] = at(...b.p), way = r() < 0.5 ? -1 : 1, x2 = way < 0 ? -70 : wide + 70, y2 = clamp(y0 - 260 + 620 * r(), 60, tall - 60), y1 = Math.min(tall - 40, y0 + (150 + 260 * r()) * k), x1 = x0 + way * wide * 0.08;
