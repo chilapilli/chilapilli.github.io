@@ -472,12 +472,15 @@
       };
       const JOKES = [["Honestly, just walk.", "It’s good for you.", "See you in an hour."], ["Your driver has gone", "to get a kebab.", "Extra chilli sauce."], ["Your bus is now", "a permanent structure.", "Rent from £1,400 a month."], ["A pigeon just", "overtook your bus.", "It was walking."], ["Good news:", "your bus is on its way.", "Bad news: so is summer."], ["Have you tried", "being somewhere else?", "Most people have."]];
       let fed = -1, stuckAt = 0;
+      const more = document.createElement("section"), marks = JOKES.map(() => more.appendChild(document.createElement("u")));      // one mark per joke, filling up until the next one
+      more.className = "more"; more.hidden = true; more.setAttribute("aria-hidden", "true"); box.querySelector(".times").append(more);
       const mins = t => Math.floor(t / MINUTE + 0.2), put_ = (e, t) => { if (e.textContent !== t) e.textContent = t; };
       const board = () => {
         const i = near[2], goal = routes[i].way * near[3], shut = closed(i, goal, trouble), now = forecast(trouble, strike), usual = forecast([], false), list = shut ? [] : now.filter(b => b.eta !== null || true).sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999));
         put_(head, shut ? "Your stop is closed" : "Your stop"); put_(head.nextElementSibling, `found by checking ${checked} of ${points.length}`);
-        const jam = Object.keys(paint).some(t => trouble.filter(c => c.type === t).length > 15);      // more than 15 of anything and the board gives up
+        const jam = Object.keys(paint).some(t => trouble.filter(c => c.type === t).length >= 12);      // twelve of anything and the board gives up
         if (!jam) stuckAt = 0; else if (!stuckAt) { stuckAt = time || 1; fed = (fed + 1) % JOKES.length; } else if (time - stuckAt > 6) { stuckAt = time; fed = (fed + 1) % JOKES.length; }
+        more.hidden = !jam; more.parentNode.classList.toggle("jam", jam);
         if (jam) { put_(head, "Your stop has given up"); put_(head.nextElementSibling, "sorry about this"); }
         rows.forEach((r, n) => {
           r[0].parentNode.classList.toggle("joke", jam); if (jam) { put_(r[1], JOKES[fed][n]); return; }
@@ -528,6 +531,7 @@
           road.setAttribute("d", routes.map(({ f, end }) => line(range(-end - 10, end + 10, 90).map(f))).join("")); boxes.setAttribute("d", leaves(tree).map(n => rect(n.box)).join("")); all.setAttribute("d", dots(points)); all.setAttribute("stroke-width", 7 * zoom); ring.setAttribute("r", 12 * zoom); you.setAttribute("r", 11 * zoom); here.setAttribute("style", OVER + `font-size:${20 * zoom}px`);
         }
         if (dt && !still.matches) { time += dt; step(buses, trouble, strike, dt, time); }
+        if (stuckAt) { const u = still.matches ? 1 : (time - stuckAt) / 6; if (u > 1) due = 0; marks.forEach((m, n) => m.style.setProperty("--f", `${n < fed ? 100 : n > fed ? 0 : 100 * clamp(u, 0, 1)}%`)); }
         due -= dt; if (due <= 0) { const t = performance.now(); board(); due = Math.max(0.35, (performance.now() - t) / 100); }
         looked.setAttribute("d", seen.map(rect).join("")); walk.setAttribute("d", line([me, near])); ring.setAttribute("cx", near[0]); ring.setAttribute("cy", near[1]); you.setAttribute("cx", me[0]); you.setAttribute("cy", me[1]);
         if (moved) {
