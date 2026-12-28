@@ -250,17 +250,22 @@
       } };
     },
 
-    /* Voronoi cells: every player owns the part of the pitch closest to them. The cursor is the ball. */
+    /* Voronoi cells: every player owns the part of the pitch closest to them. The cursor is the ball.
+       Everyone jogs slowly around their own position, and the ball drifts about until the cursor takes it. */
     football(add) {
       const ours = add("path", { class: "tint" }), has = add("path", { class: "tint strong" }), cells = add("path", { "stroke-width": 1.4, opacity: 0.75 });
       const pitch = add("path", { "stroke-width": 2.6 }), solid = add("path", { "stroke-width": 21 }), rings = add("path", { "stroke-width": 21 }), holes = add("path", { "stroke-width": 14, class: "hollow" });
       const ball = add("circle", { r: 8, class: "ball" });
       const TEAM = [[-0.93, 0], [-0.62, -0.7], [-0.68, -0.24], [-0.68, 0.26], [-0.6, 0.72], [-0.3, -0.42], [-0.38, 0.04], [-0.28, 0.5], [0.2, -0.66], [0.3, 0.08], [0.16, 0.7]];
       const BASE = [...TEAM, ...TEAM.map(([x, y]) => [-x * 0.94 + 0.03, -y * 0.88 + 0.07])];
-      return { home: s => [Math.min(s.half - 14, 420) * 0.09, -62], draw(s, x, y) {
-        const w = Math.min(s.half - 14, 420), h = 208, b = [clamp(x, -w, w), clamp(y, -h, h)];
-        const men = BASE.map(p => {
-          const q = [p[0] * w, p[1] * h], dx = b[0] - q[0], dy = b[1] - q[1], pull = 0.08 + 0.5 * Math.exp(-(dx * dx + dy * dy) / 9000);
+      let time = 0, loose = 1;
+      return { home: s => [Math.min(s.half - 14, 420) * 0.09, -62], draw(s, x, y, dt, active) {
+        if (!still.matches) { time += dt; loose += ((active ? 0 : 1) - loose) * (1 - Math.exp(-3 * dt)); }
+        const w = Math.min(s.half - 14, 420), h = 208;
+        const b = [clamp(x + loose * 0.42 * w * Math.sin(time * 0.17), -w, w), clamp(y + loose * 95 * Math.sin(time * 0.23), -h, h)];
+        const men = BASE.map((p, i) => {
+          const jog = [0.05 * w * Math.sin(time * (0.3 + i % 5 * 0.05) + i * 2.4) - 0.05 * w * Math.sin(i * 2.4), 20 * Math.sin(time * (0.36 + i % 4 * 0.06) + i * 1.7) - 20 * Math.sin(i * 1.7)];
+          const q = [clamp(p[0] * w + jog[0], 12 - w, w - 12), clamp(p[1] * h + jog[1], 12 - h, h - 12)], dx = b[0] - q[0], dy = b[1] - q[1], pull = 0.08 + 0.5 * Math.exp(-(dx * dx + dy * dy) / 9000);
           return [q[0] + dx * pull, q[1] + dy * pull];
         });
         const cell = men.map((p, i) => {
@@ -281,7 +286,7 @@
         solid.setAttribute("d", dots(men.slice(0, 11))); rings.setAttribute("d", dots(men.slice(11))); holes.setAttribute("d", dots(men.slice(11)));
         pitch.setAttribute("d", `M${-w} ${-h}H${w}V${h}H${-w}ZM0 ${-h}V${h}M-52 0a52 52 0 1 0 104 0a52 52 0 1 0 -104 0M${-w} -105h${w * 0.27}v210h${-w * 0.27}M${w} -105h${-w * 0.27}v210h${w * 0.27}`);
         ball.setAttribute("cx", b[0]); ball.setAttribute("cy", b[1]);
-        return false;
+        return !still.matches;
       } };
     },
 
