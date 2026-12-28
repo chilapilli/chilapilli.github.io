@@ -901,16 +901,17 @@
     },
 
     /* Drilling for oil. The line through the ball is dynamic programming: the cheapest left-to-right path over the ink.
-       The outer curves pinch together over the best rock, so the narrowest places hold oil and the next narrowest hold water. */
+       The outer curves pinch together over the best rock, so the oil is under one of the narrowest places.
+       A dry hole gives the distance to the oil but not the side. Two different holes always pin it down, so three goes are enough. */
     wells(add, box, wake) {
-      const STEP = 7, ROWS = 63, REACH = 5, TINT = { oil: "#f0a92e", water: "#3f8fe0", shale: "#8b8580" }, OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;", TRIES = 5;
-      const bands = add("g"), ink = add("path", { "stroke-width": 3.6, opacity: 0.6 }), path = add("path", { "stroke-width": 6 }), hole = add("path", { "stroke-width": 9, stroke: "#c9c9c9", "stroke-dasharray": "7 5", "stroke-linecap": "butt" }), pin = add("path", { "stroke-width": 24 }), eye = add("path", { "stroke-width": 13, class: "hollow" });
+      const STEP = 7, ROWS = 63, REACH = 5, TINT = { oil: "#f0a92e", water: "#3f8fe0", shale: "#8b8580" }, OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;", TRIES = 3;
+      const bands = add("g"), hover = add("rect", { y: -H, height: 2 * H, fill: "#fff", stroke: "none", opacity: 0.1 }), ink = add("path", { "stroke-width": 3.6, opacity: 0.6 }), path = add("path", { "stroke-width": 6 }), hole = add("path", { "stroke-width": 9, stroke: "#c9c9c9", "stroke-dasharray": "7 5", "stroke-linecap": "butt" }), pin = add("path", { "stroke-width": 24 }), eye = add("path", { "stroke-width": 13, class: "hollow" });
       const rig = add("g"), put = (tag, a) => { const e = add(tag, a); rig.append(e); return e; }; put("path", { d: "M-22 58L-5 0H5L22 58M-17 41H17M-11 21H11M-17 41L11 21M17 41L-11 21", stroke: "#111", "stroke-width": 8 }); put("path", { d: "M-22 58L-5 0H5L22 58M-17 41H17M-11 21H11M-17 41L11 21M17 41L-11 21", stroke: "#ffd84d", "stroke-width": 3.5 });
-      const bit = add("path", { d: "M-11 -12H11L7 2L0 14L-7 2Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 3 }), say = add("text", { "text-anchor": "middle" }), purse = add("text"), tries = add("text", { "text-anchor": "end" }), press = presses(rig, "click"); rig.ownerSVGElement.addEventListener("click", () => wake());
-      let half = 0, edge = 14, cols, cost, kind, value, seed = 4, drill = null, money = 0, left = TRIES, best = null, word = "", tone = "#fff", flash = 0, over = false, clock = 0, spent = [];
-      const Y = j => (j - (ROWS - 1) / 2) * STEP, X = i => -half + edge + i * STEP;
+      const bit = add("path", { d: "M-11 -12H11L7 2L0 14L-7 2Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 3 }), say = add("text", { "text-anchor": "middle" }), hint = add("text", { "text-anchor": "middle" }), marks = range(1, 20, 19).map(n => { const e = add("text", { "text-anchor": "middle", y: 222 }); e.textContent = n; return e; }), clues = range(1, 3, 2).map(() => add("text", { "text-anchor": "middle" })), purse = add("text"), tries = add("text", { "text-anchor": "end" }), press = presses(rig, "click"); rig.ownerSVGElement.addEventListener("click", () => wake());
+      let half = 0, edge = 14, cols, cost, kind, plots, oil, drill = null, money = 0, left = TRIES, word = "", tone = "#fff", flash = 0, over = false, won = false, clock = 0, spent = [], seed = 4;
+      const Y = j => (j - (ROWS - 1) / 2) * STEP, X = i => -half + edge + i * STEP, mid = p => Math.round((p + 0.5) * cols / plots - 0.5), plotOf = i => Math.min(plots - 1, Math.floor(i * plots / cols));
       const survey = () => {
-        cols = Math.floor((2 * half - 2 * edge) / STEP) + 1; cost = new Float32Array(cols * ROWS).fill(1); money = 0; left = TRIES; over = false; spent = []; word = ""; bands.replaceChildren();
+        cols = Math.floor((2 * half - 2 * edge) / STEP) + 1; cost = new Float32Array(cols * ROWS).fill(1); plots = half > 420 ? 20 : 12; left = TRIES; over = won = false; spent = []; word = ""; bands.replaceChildren();
         const r = random(seed), a = [r() * 6, r() * 6, r() * 6, r() * 6], specks = [], pinch = i => { const t = X(i) + 900; return 0.62 * Math.sin(t / 88 + a[0]) + 0.5 * Math.sin(t / 47 + a[1]); };
         const curves = [i => -112 + 44 * pinch(i) + 9 * Math.sin(X(i) / 15), i => 40 * Math.sin(X(i) / 70 + a[2]) + 18 * Math.sin(X(i) / 23 + a[3]), i => 112 - 44 * pinch(i) + 9 * Math.sin(X(i) / 17 + 2)].map(f => range(0, cols - 1, cols - 1).map(f));
         curves.forEach(c => { let gap = 0; c.forEach((v, i) => {
@@ -921,8 +922,8 @@
         }); });
         for (let n = 0; n < half * 0.7; n++) specks.push([(r() * 2 - 1) * (half - edge), (r() * 2 - 1) * 218]);
         ink.setAttribute("d", dots(specks));
-        const all = range(0, cols - 1, cols - 1).map(pinch), rank = [...all].sort((p, q) => q - p), oil = rank[Math.floor(cols * 0.17)], wet = rank[Math.floor(cols * 0.36)];
-        kind = all.map(p => p >= oil ? "oil" : p >= wet ? "water" : "shale"); value = all.map(p => p >= oil ? 2 + Math.round(6 * (p - oil) / (rank[0] - oil || 1)) : 0);
+        const tight = range(0, plots - 1, plots - 1).map(p => pinch(mid(p))), rank = range(0, plots - 1, plots - 1).sort((p, q) => tight[q] - tight[p]);
+        oil = rank[Math.floor(r() * 4)]; kind = tight.map((_, p) => p === oil ? "oil" : rank.indexOf(p) < plots * 0.4 ? "water" : "shale");
       };
       const gush = (x, k) => {      // up out of the top of the box and down the page
         const { over: top, k: scale, tall, at, stale } = pageLayer(ink.ownerSVGElement), [x0, y0] = at(x, -H + 8), oil = k === "oil", bits = [], spots = []; let before = performance.now(), age = 0;
@@ -939,18 +940,17 @@
         };
         requestAnimationFrame(run);
       };
-      const strike = i => {
-        const k = kind[i]; spent.push(i); left--; money += k === "oil" ? value[i] : -1; tone = TINT[k]; flash = 2.4; word = k === "oil" ? `${value[i] > 5 ? "GUSHER! " : "Oil! "}+£${value[i]}m` : k === "water" ? "Just water. −£1m" : "Solid rock. −£1m";
-        let a = i, b = i; while (a > 0 && kind[a - 1] === k && i - a < 14) a--; while (b < cols - 1 && kind[b + 1] === k && b - i < 14) b++;
-        bands.append(add("rect", { x: X(a) - STEP / 2, y: -H, width: (b - a + 1) * STEP, height: 2 * H, fill: TINT[k], stroke: "none", opacity: k === "shale" ? 0.25 : 0.5 })); if (k !== "shale" && !still.matches) gush(X(i), k);
-        if (!left) { over = true; best = Math.max(best ?? -99, money); }
+      const strike = p => {
+        const k = kind[p]; spent.push(p); left--; money += k === "oil" ? 9 : -1; tone = TINT[k]; flash = k === "oil" ? 2.6 : 1.9; won = k === "oil"; over = won || !left;
+        word = won ? ["First go! +£10m", "Oil! +£10m", "Got there! +£10m"][spent.length - 1] : `${k === "water" ? "Just water." : "Solid rock."}${left ? ` ${Math.abs(p - oil)} away` : ""}`;
+        bands.append(add("rect", { x: -half + edge - STEP / 2 + p * cols * STEP / plots, y: -H, width: cols * STEP / plots, height: 2 * H, fill: TINT[k], stroke: "none", opacity: k === "shale" ? 0.25 : 0.5 })); if (k !== "shale" && !still.matches) gush(X(mid(p)), k);
       };
       return { home: s => [-0.12 * s.half, -66], draw(s, x, y, dt, active) {
         const wide = s.half > 420; clock += dt; flash = Math.max(0, flash - dt);
         if (half !== s.half) { half = s.half; edge = wide ? 118 : 14; press.length = 0; drill = null; survey(); }
         const column = v => clamp(Math.round((v + half - edge) / STEP), 0, cols - 1);
-        while (press.length) { const p = press.shift(); if (drill) continue; if (over) { if (flash < 1.4) { seed = Date.now() | 0; survey(); flash = 0; } continue; } drill = { i: column(p[0]), t: 0 }; word = ""; if (still.matches) drill.t = 1; }
-        if (drill) { drill.t += dt / 1.1; if (drill.t >= 1) { strike(drill.i); drill = null; } }
+        while (press.length) { const p = press.shift(); if (drill) continue; if (over) { if (flash < 0.6) { seed = Date.now() | 0; survey(); flash = 0; } continue; } const aim = plotOf(column(p[0])); if (spent.includes(aim)) continue; drill = { p: aim, i: mid(aim), t: 0 }; word = ""; if (still.matches) drill.t = 1; }
+        if (drill) { drill.t += dt / 1.1; if (drill.t >= 1) { strike(drill.p); drill = null; } }
         const pi = column(x), pj = clamp(Math.round(y / STEP + (ROWS - 1) / 2), 0, ROWS - 1);
         const sweep = (from, to, dir) => {      // cheapest way from the cursor's column out to one edge
           const back = []; let best = new Float32Array(ROWS).fill(1e9); best[pj] = 0;
@@ -972,11 +972,17 @@
         pin.setAttribute("d", dots([[X(pi), Y(pj)]])); eye.setAttribute("d", dots([[X(pi), Y(pj)]]));
         const u = drill ? Math.min(1, drill.t) : 0, dx = X(drill ? drill.i : pi) + (drill ? 2.5 * Math.sin(clock * 90) : 0), top = -H + 58, deep = drill ? top + u * (2 * H - 74) : top;
         rig.setAttribute("transform", `translate(${dx} ${-H + 2})`); bit.setAttribute("transform", `translate(${dx} ${deep}) scale(${drill ? Math.cos(clock * 40) * 0.35 + 0.8 : 1} 1)`); for (const e of [rig, bit]) e.setAttribute("opacity", over && !flash ? 0.35 : 1);
-        hole.setAttribute("d", (drill ? `M${dx} ${top}V${deep}` : "") + spent.map(i => `M${X(i)} ${-H}V${H}`).join("") || "M0 0"); hole.setAttribute("opacity", drill || spent.length ? 0.9 : 0);
-        const big = wide ? 1 : 0.68, sum = v => `${v < 0 ? "−" : ""}£${Math.abs(v)}m`, text = drill ? "drilling…" : flash ? word : over ? `You ${money < 0 ? "lost" : "made"} £${Math.abs(money)}m. ${best > money ? `Best ${sum(best)}. ` : ""}Click for a new field` : !spent.length ? wide ? "Oil hides where the top and bottom lines pinch. Click to drill" : "Oil hides where the lines pinch" : "";
-        say.textContent = text; say.setAttribute("y", flash && !drill ? 14 : 208); say.setAttribute("style", OVER + `font-size:${(flash && !drill ? 44 : 23) * big}px;fill:${flash && !drill ? tone === TINT.shale ? "#ddd" : tone : "#fff"}`);
+        hole.setAttribute("d", (drill ? `M${dx} ${top}V${deep}` : "") + spent.map(p => `M${X(mid(p))} ${-H}V188`).join("") || "M0 0"); hole.setAttribute("opacity", drill || spent.length ? 0.9 : 0);
+        const big = wide ? 1 : 0.68, sum = v => `${v < 0 ? "−" : ""}£${Math.abs(v)}m`, fit = (t, size) => Math.min(size * big, (2 * half - 30) / (t.length * 0.54)), never = over && !won && !flash, under = plotOf(pi);
+        const shout = drill ? "" : flash ? word : never ? "Actually, there was never any oil…" : "", last = spent[spent.length - 1];
+        const tell = drill ? "drilling…" : flash && over ? "" : over ? "Click for a new field" : !spent.length ? "The oil is under one of the spots where the lines pinch" : spent.length === 1 ? `The oil is ${Math.abs(last - oil)} away from ${last + 1}${last - Math.abs(last - oil) >= 0 && last + Math.abs(last - oil) < plots ? ". Left or right?" : ""}` : "Only one plot fits both clues";
+        say.textContent = shout; say.setAttribute("y", 14); say.setAttribute("style", OVER + `font-size:${fit(shout || "-", 44)}px;fill:${never || tone === TINT.shale ? "#fff" : tone}`);
+        hint.textContent = tell; hint.setAttribute("y", 180); hint.setAttribute("style", OVER + `font-size:${fit(tell || "-", 23)}px`);
+        marks.forEach((e, p) => { const on = p < plots; e.setAttribute("opacity", on ? 1 : 0); if (!on) return; e.setAttribute("x", -half + edge - STEP / 2 + (p + 0.5) * cols * STEP / plots); const hot = !over && !drill && p === under; e.setAttribute("style", OVER + `font-size:${wide ? 17 : 15}px;fill:${hot ? "#ffd84d" : "#fff"}`); });
+        clues.forEach((e, n) => { const p = spent[n], on = p !== undefined && p !== oil && !(over && !won); e.textContent = on ? `${Math.abs(p - oil)} away` : ""; if (on) { e.setAttribute("x", clamp(X(mid(p)), 36 - half, half - 36)); e.setAttribute("y", 118 + 30 * n); e.setAttribute("style", OVER + `font-size:${wide ? 21 : 17}px;fill:#ffd84d`); } });
+        hover.setAttribute("x", -half + edge - STEP / 2 + under * cols * STEP / plots); hover.setAttribute("width", cols * STEP / plots); hover.setAttribute("opacity", over || drill || spent.includes(under) ? 0 : 0.1);
         purse.textContent = sum(money); purse.setAttribute("x", wide ? 16 - half : 12 - half); purse.setAttribute("y", -194); purse.setAttribute("style", OVER + `font-size:${32 * big}px;fill:${money < 0 ? "#ff8a7d" : "#fff"}`);
-        tries.textContent = over ? "" : `${left} drill${left === 1 ? "" : "s"} left`; tries.setAttribute("x", wide ? half - 16 : half - 12); tries.setAttribute("y", -194); tries.setAttribute("style", OVER + `font-size:${24 * big}px`);
+        tries.textContent = over ? "" : `${left} ${left === 1 ? "go" : "goes"} left`; tries.setAttribute("x", wide ? half - 16 : half - 12); tries.setAttribute("y", -194); tries.setAttribute("style", OVER + `font-size:${24 * big}px`);
         return !!drill || flash > 0;
       } };
     },
