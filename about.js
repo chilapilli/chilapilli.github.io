@@ -173,24 +173,28 @@
       } };
     },
 
-    /* Twelve 9s. The ones near the cursor turn upside down, which makes them 6s, and the average follows. */
+    /* Twelve 9s. Running over one turns it upside down, which makes it a 6, and it stays that way until you run over it again. */
     nines(add) {
-      const all = range(0, 11, 11).map(() => { const e = add("text", { "text-anchor": "middle" }); e.textContent = "9"; return { e, turn: 0 }; });
-      const mean = add("text"), label = add("text"); label.textContent = "average grade";
+      const all = range(0, 11, 11).map(() => { const e = add("text", { "text-anchor": "middle" }); e.textContent = "9"; return { e, turn: 0, goal: 0 }; });
+      const mean = add("text"), label = add("text"); label.textContent = "average";
+      let over = -1;
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
-        const wide = s.half > 420, cols = wide ? 6 : 4, size = wide ? 232 : 150, left = -s.half + (wide ? 185 : 58), right = wide ? s.half - 440 : s.half - 58;
-        const reach = wide ? 125 : 78; let sum = 0, moving = false;
+        const wide = s.half > 420, cols = wide ? 6 : 4, size = wide ? 200 : 128, left = -s.half + (wide ? 185 : 58), right = wide ? s.half - 440 : s.half - 58;
+        const spot = i => [left + (right - left) * (i % cols) / (cols - 1), wide ? (i < 6 ? -96 : 96) : -158 + 118 * Math.floor(i / cols)];
+        const on = active ? all.findIndex((_, i) => { const [cx, cy] = spot(i); return Math.abs(s.gx - cx) < size * 0.3 && Math.abs(s.gy - cy) < size * 0.42; }) : -1;
+        if (on >= 0 && on !== over) all[on].goal += 180;
+        over = on;
+        let sum = 0, moving = false;
         all.forEach((n, i) => {
-          const cx = left + (right - left) * (i % cols) / (cols - 1), cy = wide ? (i < 6 ? -102 : 102) : -158 + 118 * Math.floor(i / cols);
-          const goal = active ? 180 * clamp(1.6 - Math.hypot(s.gx - cx, s.gy - cy) / reach, 0, 1) : 0, d = goal - n.turn;
-          n.turn += d * (still.matches ? 1 : 1 - Math.exp(-9 * dt)); if (Math.abs(d) > 0.3) moving = true; else n.turn = goal;
+          const d = n.goal - n.turn, [cx, cy] = spot(i);
+          n.turn += d * (still.matches ? 1 : 1 - Math.exp(-9 * dt)); if (Math.abs(d) > 0.3) moving = true; else n.turn = n.goal;
           n.e.setAttribute("y", size * 0.355); n.e.setAttribute("style", `font-size:${size}px`);
           n.e.setAttribute("transform", `translate(${cx} ${cy}) rotate(${n.turn})`);
-          sum += n.turn > 90 ? 6 : 9;
+          sum += Math.round(n.turn / 180) % 2 ? 6 : 9;
         });
-        mean.textContent = (sum / 12).toFixed(sum % 12 && sum % 6 ? 2 : 1);
-        mean.setAttribute("style", `font-size:${wide ? 96 : 40}px;letter-spacing:-.04em`); label.setAttribute("style", `font-size:${wide ? 22 : 20}px;font-weight:400`);
-        mean.setAttribute("x", wide ? s.half - 335 : left - 38); mean.setAttribute("y", wide ? 14 : 207); label.setAttribute("x", wide ? s.half - 331 : left + 56); label.setAttribute("y", wide ? 50 : 204);
+        mean.textContent = (sum / 12).toFixed(sum % 6 ? 2 : 1);
+        mean.setAttribute("style", `font-size:${wide ? 72 : 36}px;letter-spacing:-.04em`); label.setAttribute("style", `font-size:${wide ? 22 : 20}px;font-weight:400`);
+        mean.setAttribute("x", wide ? s.half - 325 : left - 32); mean.setAttribute("y", wide ? 8 : 207); label.setAttribute("x", wide ? s.half - 322 : left + 50); label.setAttribute("y", wide ? 40 : 205);
         return moving;
       } };
     },
