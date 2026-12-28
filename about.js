@@ -627,7 +627,8 @@
     },
 
     /* The Portico and the pigeons in the main quad. They potter about and fly off when the cursor gets close.
-       Now and then one leaves the box, crosses the page and is gone, and another comes in from the side. */
+       Now and then one leaves the box, crosses the page and is gone, and another comes in from the side.
+       One of them wears a crown and does not move for anybody. Touch it and the whole flock comes after the cursor, all over the screen. */
     ucl(add) {
       const INK = "#17110f", group = () => add("g"), into = g => (d, fill, more = {}) => { const e = add(d === "o" ? "ellipse" : "path", { fill, stroke: INK, "stroke-width": 2, ...more }); if (d !== "o") e.setAttribute("d", d); g.append(e); return e; };
       const portico = group(), stone = into(portico), W = "#fff", thin = { stroke: W, "stroke-width": 2.4 };
@@ -637,7 +638,36 @@
       stone(range(0, 9, 9).map(i => { const c = -180 + i * 40; return `M${c - 9} -20H${c + 9}M${c - 7} -20V126M${c + 7} -20V126M${c - 10} 126H${c + 10}`; }).join(""), "none", { ...thin, "stroke-width": 2.2 });
       stone(range(0, 5, 5).map(i => `M${-205 - i * 12} ${130 + i * 13}H${205 + i * 12}`).join(""), "none", thin); const ground = add("path", { "stroke-width": 2.4 });
       const r = random(31), birds = range(1, 26, 25).map(() => { const g = group(), draw = into(g), look = { "stroke-width": 1.4 }; draw("M-13 2C-10 -8 2 -9 7 -10C8 -16 16 -16 17 -10L22 -8L16 -6C14 4 4 8 -4 6L-18 8Z", "#b9bfc6", look); return { g, wing: draw("M-6 -3C-2 -8 6 -6 6 -1C2 4 -8 4 -12 4Z", "#7f8992", look), legs: draw("M0 6V12M4 6V12", "none", { stroke: "#e08a72", "stroke-width": 2 }) }; });
-      let half = 0, spots = [], time = 0, flock = [], bored = 2.5;
+      const king = birds[0]; into(king.g)("M5 -13L3 -23L8 -18L12 -26L15 -18L20 -22L18 -12Q11 -15 5 -13Z", "#ffd84d", { "stroke-width": 1.4 }); king.g.ownerSVGElement.append(king.g);
+      const mouse = [0, 0]; for (const t of ["pointermove", "pointerdown"]) addEventListener(t, e => { mouse[0] = e.clientX; mouse[1] = e.clientY; }, { passive: true });
+      let half = 0, spots = [], time = 0, flock = [], bored = 2.5, angry = 0, armed = true;
+      const swarm = () => {
+        const svg = king.g.ownerSVGElement, q = svg.getBoundingClientRect(), k = q.height / (2 * H), over = document.createElementNS(NS, "svg"), LAST = 7, rand = (a, b) => a + (b - a) * Math.random(); let W = innerWidth, T = innerHeight;
+        over.setAttribute("aria-hidden", "true"); over.setAttribute("class", "swarm"); over.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;overflow:hidden;pointer-events:none;z-index:9;fill:none;stroke-linecap:round;stroke-linejoin:round"; document.body.append(over);
+        const plain = birds[1].g.cloneNode(true); plain.removeAttribute("transform"); plain.setAttribute("opacity", 1); plain.children[2].remove();
+        const here = flock.filter(b => b !== king && !b.away), count = Math.round(clamp(W * T / 15000, 34, 84));
+        const mob = Array.from({ length: count }, (_, n) => {
+          const g = plain.cloneNode(true), b = here[n], side = n % 4, p = b ? [q.left + q.width / 2 + b.p[0] * k, q.top + q.height / 2 + b.p[1] * k] : [side < 2 ? rand(0, W) : side === 2 ? -80 : W + 80, side > 1 ? rand(0, T) : side ? -80 : T + 80]; over.append(g);
+          const near = n % 5 < 3;      // most mob the cursor, the rest circle the whole screen
+          return { g, wing: g.children[1], p, v: [rand(-200, 200), rand(-300, 0)], size: (near ? rand(1.1, 2) : rand(1.6, 3.4)) * (W < 700 ? 0.72 : 1), wait: b ? rand(0, 0.3) : rand(0.1, 1.6), near, r: near ? rand(30, 190) : rand(0.25, 0.6), a: rand(0, 6.3), w: rand(1.4, 3) * (Math.random() < 0.5 ? -1 : 1), beat: rand(20, 30), top: rand(480, 820), face: 1 };
+        });
+        flock.forEach(b => { if (b !== king) { b.away = LAST + rand(0.2, 2.4); b.g.setAttribute("opacity", 0); } }); angry = LAST + 3;
+        let before = performance.now(), age = 0;
+        const run = now => {
+          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; W = innerWidth; T = innerHeight; if (!svg.clientHeight) { age = Math.max(age, LAST); angry = Math.min(angry, 1); flock.forEach(b => { b.away = Math.min(b.away, 1); }); }
+          for (const m of mob) {
+            if (age < m.wait) continue; m.a += m.w * dt; let to;
+            if (age > LAST) { const d = [m.p[0] - W / 2, m.p[1] - T / 2 - 1], n = Math.hypot(...d); to = [m.p[0] + d[0] / n * 900, m.p[1] + d[1] / n * 900 - 200]; }
+            else to = m.near ? [mouse[0] + m.r * Math.cos(m.a), mouse[1] + 0.8 * m.r * Math.sin(m.a * 1.3)] : [W / 2 + W * m.r * Math.cos(m.a * 0.7), T / 2 + T * m.r * Math.sin(m.a * 0.9 + m.r * 9)];
+            const dx = to[0] - m.p[0], dy = to[1] - m.p[1], far = Math.hypot(dx, dy) || 1, go = Math.min(m.top, far * 5), ease = 1 - Math.exp(-4.5 * dt);
+            m.v[0] += (dx / far * go - m.v[0]) * ease; m.v[1] += (dy / far * go - m.v[1]) * ease; m.p[0] += m.v[0] * dt; m.p[1] += m.v[1] * dt;
+            if (Math.abs(m.v[0]) > 60) m.face = Math.sign(m.v[0]);
+            m.g.setAttribute("transform", `translate(${m.p[0].toFixed(1)} ${(m.p[1] + 4 * Math.sin(age * 9 + m.a)).toFixed(1)}) scale(${m.face * m.size} ${m.size}) rotate(${clamp(m.v[1] / 14, -30, 30).toFixed(1)})`); m.wing.setAttribute("transform", `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(age * m.beat + m.a)).toFixed(2)})`);
+          }
+          if (age < LAST + 2.4) requestAnimationFrame(run); else over.remove();
+        };
+        mob.forEach(m => m.g.setAttribute("transform", `translate(${m.p[0]} ${m.p[1]}) scale(${m.size})`)); requestAnimationFrame(run);
+      };
       const escape = b => {
         const { over, k, wide, tall, at } = pageLayer(b.g.ownerSVGElement), copy = b.g.cloneNode(true), [x0, y0] = at(...b.p), way = r() < 0.5 ? -1 : 1, x2 = way < 0 ? -70 : wide + 70, y2 = clamp(y0 - 260 + 620 * r(), 60, tall - 60), y1 = Math.min(tall - 40, y0 + (150 + 260 * r()) * k), x1 = x0 + way * wide * 0.08;
         copy.children[1].setAttribute("transform", ""); copy.children[2].setAttribute("opacity", 0); over.append(copy); b.away = 4 + 3 * r(); b.g.setAttribute("opacity", 0);
@@ -658,16 +688,20 @@
           for (let gap = 60; spots.length < (wide ? 38 : 24);) { const p = [(r() * 2 - 1) * edge, 160 + r() * 48, 1]; if (spots.every(q => Math.hypot(p[0] - q[0], 2 * (p[1] - q[1])) > gap)) spots.push(p); else gap *= 0.99; }
           flock = birds.slice(0, wide ? 26 : 14); birds.forEach((b, i) => b.g.setAttribute("opacity", i < flock.length ? 1 : 0));
           const order = spots.map((_, n) => n).sort(() => r() - 0.5); flock.forEach((b, i) => { b.spot = order[i]; b.p = [...spots[b.spot]]; b.t = 1; b.away = 0; b.way = r() < 0.5 ? -1 : 1; });
+          const front = spots.map((_, n) => n).filter(n => spots[n][2] && Math.abs(spots[n][0]) < edge * 0.7 && !flock.some(b => b.spot === n)); if (front.length) { king.spot = front[0]; king.p = [...spots[king.spot]]; }
         }
-        time += dt; bored -= dt;
-        if (bored <= 0 && !still.matches) { bored = 5 + 4 * r(); const b = flock[Math.floor(r() * flock.length)]; if (!b.away && b.t >= 1) escape(b); }
+        time += dt; bored -= dt; angry = Math.max(0, angry - dt);
+        const close = active ? Math.hypot(s.gx - king.p[0], s.gy - king.p[1] + 6) : 999, reach = half > 420 ? 34 : 46;
+        if (!angry && close > reach + 30) armed = true;      // one swarm per visit, however long the cursor stays
+        if (armed && !angry && close < reach && !still.matches) { armed = false; swarm(); }
+        if (bored <= 0 && !still.matches) { bored = 5 + 4 * r(); const b = flock[Math.floor(r() * flock.length)]; if (b !== king && !b.away && b.t >= 1) escape(b); }
         flock.forEach((b, i) => {
           if (b.away) {             // a new one flies in from the side to take its place
             b.away -= dt; if (b.away > 0) return;
             b.away = 0; const side = r() < 0.5 ? -1 : 1; b.from = [side * (half + 30), -120 + 160 * r()]; b.p = [...b.from]; b.t = 0; b.way = -side; b.long = 1.1 + Math.abs(b.from[0] - spots[b.spot][0]) / 420; b.g.setAttribute("opacity", 1);
           }
-          if (active && b.t >= 1 && !still.matches && flock.filter(o => o.away).length < 3 && Math.hypot(x - b.p[0], y - b.p[1]) < 75 && r() < 0.25) { escape(b); return; }
-          if (b.t >= 1 && !still.matches && (active && Math.hypot(x - b.p[0], y - b.p[1]) < 75 || r() < dt * 0.025)) {
+          if (b !== king && active && b.t >= 1 && !still.matches && flock.filter(o => o.away).length < 3 && Math.hypot(x - b.p[0], y - b.p[1]) < 75 && r() < 0.25) { escape(b); return; }
+          if (b !== king && b.t >= 1 && !still.matches && (active && Math.hypot(x - b.p[0], y - b.p[1]) < 75 || r() < dt * 0.025)) {
             const free = spots.map((_, n) => n).filter(n => !flock.some(o => o.spot === n) && (!active || Math.hypot(x - spots[n][0], y - spots[n][1]) > 110));
             if (free.length) { b.spot = free[Math.floor(r() * free.length)]; b.from = [...b.p]; b.t = 0; b.way = spots[b.spot][0] < b.p[0] ? -1 : 1; b.long = 0.7 + Math.hypot(spots[b.spot][0] - b.p[0], spots[b.spot][1] - b.p[1]) / 420; }
           }
@@ -675,7 +709,7 @@
           if (up) { b.t = Math.min(1, b.t + dt / b.long); const e = b.t * b.t * (3 - 2 * b.t); b.p = [b.from[0] + (q[0] - b.from[0]) * e, b.from[1] + (q[1] - b.from[1]) * e - 90 * Math.sin(Math.PI * e)]; b.since = time; }
           else if (q[2] && !still.matches) { const a = 0.5 + i % 4 * 0.1, w = time - (b.since || 0); b.p = [q[0] + 13 * Math.sin(w * a), q[1]]; b.way = Math.cos(w * a) < 0 ? -1 : 1; }
           const nod = up ? 0 : 1.6 * Math.max(0, Math.sin(time * 5 + i * 2)) * (Math.sin(time * 0.8 + i) > 0 ? 1 : 0);
-          b.g.setAttribute("transform", `translate(${b.p[0].toFixed(1)} ${(b.p[1] + nod).toFixed(1)}) scale(${b.way * 1.15} 1.15)`);
+          b.g.setAttribute("transform", `translate(${b.p[0].toFixed(1)} ${(b.p[1] + nod).toFixed(1)}) scale(${b.way * (b === king ? 1.6 : 1.15)} ${b === king ? 1.6 : 1.15})`);
           b.wing.setAttribute("transform", up ? `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(time * 26 + i)).toFixed(2)})` : ""); b.legs.setAttribute("opacity", up ? 0 : 1);
         });
         return !still.matches;
