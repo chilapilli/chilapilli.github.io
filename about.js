@@ -1,4 +1,4 @@
-/* Ten drawings that follow the cursor.
+/* Nine drawings that follow the cursor, and a matching game.
    Drawing units: the height is always 460, the width varies. */
 (() => {
   const NS = "http://www.w3.org/2000/svg", H = 230;
@@ -317,32 +317,6 @@
       } };
     },
 
-    /* A stable matching. Everyone ranks the other side by distance, so pairing off the closest two again and again is stable. */
-    love(add) {
-      const ties = add("path", { "stroke-width": 3.4 }), solid = add("path", { "stroke-width": 23 }), rings = add("path", { "stroke-width": 23 }), holes = add("path", { "stroke-width": 15, class: "hollow" });
-      const heart = add("path", { class: "ball", d: "M0 17C-32 -4 -20 -24 -7 -20Q-1 -18 0 -11Q1 -18 7 -20C20 -24 32 -4 0 17Z" });
-      let half = 0, a, b, ends;
-      return { home: () => [0, 0], draw(s, x, y, dt) {
-        const fresh = half !== s.half;
-        if (fresh) {
-          half = s.half;
-          const r = random(21), n = Math.round(5 + half / 55), w = half - (half > 420 ? 125 : 26), all = [[0, 0]];
-          for (let gap = 74; all.length < 2 * n;) { const p = [(r() * 2 - 1) * w, (r() * 2 - 1) * 198]; if (all.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > gap)) all.push(p); else gap = Math.max(26, gap * 0.996); }
-          a = all.slice(0, n); b = all.slice(n);
-        }
-        a[0] = [x, y];
-        const pairs = a.flatMap((p, i) => b.map((q, j) => [Math.hypot(p[0] - q[0], p[1] - q[1]), i, j])).sort((u, v) => u[0] - v[0]), with_ = [], taken = [];
-        for (const [, i, j] of pairs) if (with_[i] === undefined && !taken[j]) { with_[i] = j; taken[j] = true; }
-        if (fresh) ends = with_.map(j => [...b[j]]);
-        const k = still.matches ? 1 : 1 - Math.exp(-11 * dt); let left = 0;
-        ends.forEach((e, i) => { const q = b[with_[i]], dx = q[0] - e[0], dy = q[1] - e[1]; e[0] += dx * k; e[1] += dy * k; left = Math.max(left, Math.hypot(dx, dy)); });
-        ties.setAttribute("d", a.map((p, i) => line([p, ends[i]])).join(""));
-        solid.setAttribute("d", dots(a.slice(1))); rings.setAttribute("d", dots(b)); holes.setAttribute("d", dots(b));
-        heart.setAttribute("transform", `translate(${x} ${y}) scale(1.25)`);
-        return left > 0.3;
-      } };
-    },
-
     /* Dynamic programming: the cheapest left-to-right path over the ink that also goes through the cursor. */
     wells(add) {
       const STEP = 7, ROWS = 63, REACH = 5, ink = add("path", { "stroke-width": 3.6, opacity: 0.6 }), path = add("path", { "stroke-width": 6 }), pin = add("path", { "stroke-width": 24 }), hole = add("path", { "stroke-width": 13, class: "hollow" });
@@ -482,6 +456,86 @@
       if (!active) { [x, y] = [gx, gy] = g.home(s); }
       if (g.draw(s, x, y, 0, active)) wake();
     }).observe(svg);
+  }
+
+  /* Gale-Shapley with four boys and four girls. The boys ask, the girls keep the best offer so far.
+     Clicking a name in someone's list moves it to the front. */
+  for (const root of document.querySelectorAll(".match")) {
+    const NAMES = ["Adam", "Ben", "Carl", "Dan", "Ella", "Fay", "Grace", "Hana"], boy = i => i < 4;
+    const START = [[4, 5, 6, 7], [4, 6, 5, 7], [6, 4, 7, 5], [4, 6, 7, 5], [1, 3, 0, 2], [2, 0, 1, 3], [3, 1, 2, 0], [0, 2, 3, 1]];
+    const make = (tag, cls, text, into) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; into.append(e); return e; };
+    let lists = START.map(l => [...l]), partner = {}, turned = new Set(), asking = null, flow = null, timer = 0;
+
+    const board = make("div", "board", "", root), ties = document.createElementNS(NS, "svg"), rows = [];
+    ties.setAttribute("aria-hidden", "true");
+    const sides = [0, 4].map(from => {
+      const side = make("div", from ? "side girls" : "side boys", "", board);
+      make("span", "head", "favourite first", side);
+      for (let i = from; i < from + 4; i++) {
+        const row = make("div", "person", "", side), who = make("span", "who", "", row);
+        make("span", "", NAMES[i], who); const token = make("i", "", NAMES[i][0], who); token.setAttribute("aria-hidden", "true");
+        const list = make("div", "list", "", row); list.setAttribute("role", "group"); list.setAttribute("aria-label", `${NAMES[i]}'s list, favourite first`);
+        const chips = [0, 1, 2, 3].map(k => {
+          const c = make("button", "", "", list); c.type = "button";
+          c.addEventListener("click", () => { const l = lists[i]; l.unshift(...l.splice(k, 1)); reset(`${NAMES[l[0]]} is now ${NAMES[i]}’s favourite.`); chips[0].focus({ preventScroll: true }); });
+          return c;
+        });
+        rows[i] = { row, token, chips };
+      }
+      return side;
+    });
+    sides[0].after(ties);
+    const bar = make("div", "bar", "", root), run = make("button", "run", "Match them", bar), mix = make("button", "", "Shuffle", bar), say = make("span", "say", "", bar);
+    run.type = mix.type = "button"; say.setAttribute("aria-live", "polite");
+
+    const show = () => {
+      rows.forEach(({ row, chips }, i) => {
+        row.classList.toggle("on", !!asking && asking.includes(i));
+        chips.forEach((c, k) => {
+          const j = lists[i][k], no = turned.has(boy(i) ? `${i}${j}` : `${j}${i}`);
+          c.textContent = NAMES[j][0]; c.setAttribute("aria-label", `${NAMES[j]}, choice ${k + 1}. Make first choice.`); c.title = NAMES[j];
+          c.classList.toggle("got", partner[i] === j); c.classList.toggle("no", no);
+          c.classList.toggle("ask", !!asking && asking.includes(i) && asking.includes(j));
+        });
+      });
+      const r = ties.getBoundingClientRect(); if (!r.width) return;
+      const at = i => { const q = rows[i].token.getBoundingClientRect(); return [(boy(i) ? q.right : q.left) - r.left, q.top + q.height / 2 - r.top]; };
+      ties.replaceChildren();
+      const tie = (i, j, cls) => { const e = document.createElementNS(NS, "path"); e.setAttribute("d", line([at(i), at(j)])); e.setAttribute("class", cls); ties.append(e); };
+      for (let i = 0; i < 4; i++) if (partner[i] !== undefined) tie(i, partner[i], "tie");
+      if (asking) tie(...asking, "asking");
+    };
+
+    function* propose() {
+      const next = [0, 0, 0, 0], free = [0, 1, 2, 3];
+      while (free.length) {
+        const m = free.shift(), w = lists[m][next[m]++], old = partner[w];
+        asking = [m, w]; yield `${NAMES[m]} asks ${NAMES[w]}.`;
+        asking = null;
+        if (old === undefined) { partner[m] = w; partner[w] = m; yield `${NAMES[w]} is single, so she says yes for now.`; }
+        else if (lists[w].indexOf(m) < lists[w].indexOf(old)) {
+          delete partner[old]; partner[m] = w; partner[w] = m; turned.add(`${old}${w}`); free.unshift(old);
+          yield `${NAMES[w]} likes ${NAMES[m]} more, so she leaves ${NAMES[old]}.`;
+        } else { turned.add(`${m}${w}`); free.unshift(m); yield `${NAMES[w]} would rather stay with ${NAMES[old]}.`; }
+      }
+    }
+    const step = () => {
+      const s = flow.next();
+      if (s.done) { flow = null; run.textContent = "Match again"; say.textContent = "Done. No pair would rather run off together."; }
+      else { say.textContent = s.value; timer = setTimeout(step, asking ? 900 : 1500); }
+      show();
+    };
+    const reset = text => { clearTimeout(timer); flow = null; asking = null; partner = {}; turned.clear(); run.textContent = "Match them"; say.textContent = text; show(); };
+    run.addEventListener("click", () => {
+      if (flow) { clearTimeout(timer); while (flow) { step(); clearTimeout(timer); } return; }
+      reset(""); flow = propose(); run.textContent = "Skip to end"; step();
+    });
+    mix.addEventListener("click", () => {
+      lists.forEach(l => { for (let k = 3; k; k--) { const n = Math.floor(Math.random() * (k + 1)); [l[k], l[n]] = [l[n], l[k]]; } });
+      reset("New lists. The boys do the asking.");
+    });
+    reset("Tap a letter to make them the favourite.");
+    new ResizeObserver(show).observe(root);
   }
 
   const stage = document.querySelector(".stage"), slides = [...stage.querySelectorAll(".graphic")];
