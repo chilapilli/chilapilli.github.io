@@ -274,11 +274,36 @@
       });
       const OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;", score = add("text", { "text-anchor": "middle", y: -196, style: OVER }), step = add("text", { "text-anchor": "middle", y: 212, style: OVER });
       const svg = score.ownerSVGElement, slider = box.querySelector("input"), shown = box.querySelector("output"), button = box.querySelector("button");
+      const CHAT = ["Chilli or garlic, boss?", "Salad? On a kebab?", "Mind the chilli sauce!", "Is this a bus lane?", "Satnav says the middle", "Who ordered 40 doners?", "Extra napkins on board", "No, we don’t do sushi", "It’s 3am somewhere", "Follow the drunk people", "That’s my corner, mate", "The meat is not strapped in", "Out the way, he’s hungry", "Best kebab in this cluster"];
+      const talk = [0, 1].map(() => { const g = add("g", { opacity: 0 }), back = add("path", { fill: "#fff", stroke: "#111", "stroke-width": 2.5 }), words = add("text", { "text-anchor": "middle", style: "fill:#111;stroke:none;font-weight:700" }); g.append(back, words); return { g, back, words, van: -1, left: 0, w: 0 }; });
+      let said = [], pause = 0;
+      const hush = () => talk.forEach(b => { b.left = 0; b.g.setAttribute("opacity", 0); });
+      // a bubble sits above its van, or below if the van is near the top, and never leaves the picture
+      const spot = (v, w, z) => { const under = v[1] < -95; return { x: clamp(v[0], w / 2 + 8 - half, half - w / 2 - 8), y: v[1] + (under ? 46 : -50) * z, under }; };
+      const chat = (dt, z) => {
+        pause -= dt;
+        for (const b of talk) if (b.left > 0) b.left -= dt;
+        if (solving && solving.move && pause <= 0) {
+          const free = talk.slice(0, half > 420 ? 2 : 1).find(b => b.left <= 0), far = i => Math.hypot(solving.to[i][0] - solving.from[i][0], solving.to[i][1] - solving.from[i][1]);
+          if (free) {
+            if (said.length >= CHAT.length) said = [];
+            const fresh = CHAT.filter(c => !said.includes(c)), line_ = fresh[Math.floor(Math.random() * fresh.length)], w = line_.length * 9.4 * z + 22, other = talk.find(b => b.left > 0);
+            const who = vans.map((_, i) => i).filter(i => { if (far(i) < 1) return false; if (!other) return true; if (other.van === i || !vans[other.van]) return false; const a = spot(solving.to[i], w, z), c = spot(solving.to[other.van], other.w, z); return Math.abs(a.x - c.x) > (w + other.w) / 2 + 8 || Math.abs(a.y - c.y) > 40; }).sort((a, b) => far(b) - far(a))[0];
+            if (who !== undefined) { said.push(line_); free.van = who; free.left = 1.9; free.w = w; free.words.textContent = line_; pause = 0.7; }
+          }
+        }
+        for (const b of talk) {
+          const v = vans[b.van], on = b.left > 0 && v; b.g.setAttribute("opacity", on ? Math.min(1, b.left * 5, (1.9 - b.left) * 8 + 0.2) : 0); if (!on) continue;
+          const { x, y, under } = spot(v, b.w, z), l = x - b.w / 2, r = x + b.w / 2, h = 15 * z, tip = clamp(v[0], l + 14, r - 14), nib = under ? `M${l} ${y - h}H${tip - 7}L${tip} ${y - h - 9}L${tip + 7} ${y - h}H${r}V${y + h}H${l}Z` : `M${l} ${y - h}H${r}V${y + h}H${tip + 7}L${tip} ${y + h + 9}L${tip - 7} ${y + h}H${l}Z`;
+          b.back.setAttribute("d", nib); b.words.setAttribute("x", x); b.words.setAttribute("y", y + 6 * z); b.words.style.fontSize = `${17 * z}px`;
+        }
+        return talk.some(b => b.left > 0);
+      };
       let half = 0, people = [], vans = [], of = [], held = -1, solving = null, yours = 0, verdict = "", big = 1;
       const nearest = p => { let b = 0; vans.forEach((c, i) => { if (Math.hypot(p[0] - c[0], p[1] - c[1]) < Math.hypot(p[0] - vans[b][0], p[1] - vans[b][1])) b = i; }); return b; };
       const cost = () => Math.sqrt(people.reduce((n, p) => { const c = vans[nearest(p)]; return n + (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; }, 0) / people.length) / PACE;
       const park = k => { while (vans.length > k) vans.pop(); while (vans.length < k) { const i = vans.length, wide = half > 420; vans.push(wide ? [-half + 150 + (i % 5) * 74, 150 - Math.floor(i / 5) * 52] : [-half + 36 + (i % 5) * 66, 180 - Math.floor(i / 5) * 46]); } };
-      const stop = () => { solving = null; verdict = ""; button.textContent = "Run k-means"; };
+      const stop = () => { hush(); solving = null; verdict = ""; button.textContent = "Run k-means"; };
       slider.addEventListener("input", () => { stop(); park(+slider.value); shown.textContent = slider.value; wake(); }); slider.addEventListener("keydown", e => e.stopPropagation());
       button.addEventListener("click", () => {
         if (verdict) { stop(); vans = []; park(+slider.value); }
@@ -304,7 +329,7 @@
             const sum = vans.map(() => [0, 0, 0]); people.forEach((p, i) => { const q = sum[of[i]]; q[0] += p[0]; q[1] += p[1]; q[2]++; });
             solving.from = vans.map(v => [...v]); solving.to = sum.map((q, i) => q[2] ? [q[0] / q[2], q[1] / q[2]] : [...vans[i]]); solving.move = true; solving.t = 0; solving.far = Math.max(...solving.to.map((q, i) => Math.hypot(q[0] - vans[i][0], q[1] - vans[i][1])));
           } else if (solving.move) {
-            const u = Math.min(1, solving.t / (solving.rounds < 3 ? 0.6 : 0.3)), e = u * u * (3 - 2 * u); vans = solving.from.map((v, i) => [v[0] + (solving.to[i][0] - v[0]) * e, v[1] + (solving.to[i][1] - v[1]) * e]);
+            const u = Math.min(1, solving.t / (solving.rounds < 3 ? 1 : 0.4)), e = u * u * (3 - 2 * u); vans = solving.from.map((v, i) => [v[0] + (solving.to[i][0] - v[0]) * e, v[1] + (solving.to[i][1] - v[1]) * e]);
             if (u === 1) { solving.move = false; solving.t = 0; solving.rounds++; if (solving.far < 1) { solving = null; const now = cost(), off = (yours / now - 1) * 100; button.textContent = "Start again"; verdict = off < 3 ? "You nailed it. k-means couldn’t do better." : off < 15 ? "So close. k-means only just beat you." : `k-means cut the walk by ${Math.round(100 - 100 * now / yours)}%.`; } }
           }
         }
@@ -316,7 +341,8 @@
         const small = half > 420 ? 1 : 0.68, t = solving || verdict ? `your walk ${yours.toFixed(1)} min, k-means ${cost().toFixed(1)} min` : `typical walk ${cost().toFixed(1)} min`;
         score.textContent = t; score.setAttribute("style", OVER + `font-size:${28 * small}px`); step.setAttribute("style", OVER + `font-size:${25 * small}px`);
         step.textContent = verdict || (solving ? solving.move ? "2. each van drives to the middle of its crowd" : "1. everyone picks their nearest van" : "");
-        return !!solving;
+        const chatting = !still.matches && chat(dt, half > 420 ? 1 : 0.86);
+        return !!solving || chatting;
       } };
     },
 
@@ -479,7 +505,7 @@
       const board = () => {
         const i = near[2], goal = routes[i].way * near[3], shut = closed(i, goal, trouble), now = forecast(trouble, strike), usual = forecast([], false), list = shut ? [] : now.filter(b => b.eta !== null || true).sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999));
         put_(head, shut ? "Your stop is closed" : "Your stop"); put_(head.nextElementSibling, `found by checking ${checked} of ${points.length}`);
-        const jam = Object.keys(paint).some(t => trouble.filter(c => c.type === t).length >= 12);      // twelve of anything and the board gives up
+        const jam = trouble.length + strike >= 12;      // twelve troubles in total, a strike being one, and the board gives up
         if (!jam) stuckAt = 0; else if (!stuckAt) { stuckAt = time || 1; fed = (fed + 1) % JOKES.length; } else if (time - stuckAt > 3) { stuckAt = time; fed = (fed + 1) % JOKES.length; }
         more.hidden = !jam; more.parentNode.classList.toggle("jam", jam);
         if (jam) { put_(head, "Your stop has given up"); put_(head.nextElementSibling, "sorry about this"); }
@@ -750,24 +776,45 @@
       let lodger = null;
       const settle = () => {
         if (lodger) return;
-        const box = document.querySelector(".stage"), nest = document.createElementNS(NS, "svg"), g = birds[1].g.cloneNode(true), TAU = Math.PI * 2; lodger = nest;
+        const box = document.querySelector(".stage"), nest = document.createElementNS(NS, "svg"), g = birds[1].g.cloneNode(true), TAU = Math.PI * 2, title = document.createRange(); lodger = nest; title.selectNodeContents(document.querySelector("h1"));
         nest.setAttribute("aria-hidden", "true"); nest.setAttribute("class", "lodger"); nest.setAttribute("viewBox", "-110 -60 130 60"); nest.style.cssText = "position:absolute;right:0;bottom:100%;top:auto;left:auto;margin:0;overflow:visible;pointer-events:none;z-index:7;fill:none;stroke-linecap:round;stroke-linejoin:round;cursor:default";
         g.setAttribute("opacity", 0); nest.append(g); box.append(nest);
-        const [, wing, legs] = g.children, body = document.createElementNS(NS, "g"); g.prepend(body); body.append(g.children[1], wing);
-        let x = -20, to = -20, way = -1, age = 0, wait = 1.5, peck = 0, walk = 0, before = performance.now();
-        const small = matchMedia("(max-width:800px)"), size = () => { nest.style.width = small.matches ? "137px" : "195px"; nest.style.height = small.matches ? "63px" : "90px"; to = Math.max(to, small.matches ? -32 : -75); }; size(); small.addEventListener("change", size);
+        const put = (into, tag, a) => { const e = document.createElementNS(NS, tag); for (const n in a) e.setAttribute(n, a[n]); into.append(e); return e; };
+        const [skin, wing, legs] = g.children, body = document.createElementNS(NS, "g"); g.prepend(body); body.append(skin, wing);
+        put(body, "path", { d: "M12.5 -10.5h0", stroke: "#17110f", "stroke-width": 2.6 }); const brow = put(body, "path", { d: "M8.5 -15.5L15 -12.5", stroke: "#17110f", "stroke-width": 2.2, opacity: 0 }), hit = put(g, "circle", { cx: 1, cy: 0, r: 23, fill: "#fff", "fill-opacity": 0, stroke: "none" }); hit.style.cssText = "pointer-events:all;cursor:pointer;touch-action:manipulation";
+        const talk = put(nest, "g", { opacity: 0 }), bubble = put(talk, "path", { fill: "#fff", stroke: "#17110f", "stroke-width": 1.6 }), words = put(talk, "text", { "text-anchor": "middle", style: "font-size:11px;font-weight:700;fill:#17110f" });
+        const CROSS = ["Oi.", "Do you mind?", "I live here now.", "Coo off.", "Right. That’s it."], small = matchMedia("(max-width:800px)");
+        let x = -20, to = -20, way = -1, age = 0, wait = 1.5, peck = 0, walk = 0, before = performance.now(), mad = 0, pokes = 0, strain = 0, urge = 5, volley = 0;
+        const size = () => { nest.style.width = small.matches ? "137px" : "195px"; nest.style.height = small.matches ? "63px" : "90px"; }; size(); small.addEventListener("change", size);
+        const reach = () => { const q = box.getBoundingClientRect(), unit = nest.clientWidth / 130 || 1; return clamp(47 - (q.right - title.getBoundingClientRect().right - 6) / unit, -300, -8); };      // as far along as the title lets it
+        const drop = () => {      // off the back, in front of everything and out of the bottom of the page
+          const { over, tall } = pageLayer(nest), q = nest.getBoundingClientRect(), unit = q.width / 130, px = q.right + scrollX - (20 - (x - way * 18)) * unit + (volley ? (Math.random() - 0.5) * 26 : 0), e = put(over, "path", { d: "M0 -9C1 -4 4 -1 4 2A4 4 0 0 1 -4 2C-4 -1 -1 -4 0 -9Z", fill: POO, stroke: "#17110f", "stroke-width": 0.9 }), big = (1.5 + Math.random() * 0.7) * Math.max(0.85, unit / 1.5); let y = q.bottom + scrollY - 9 * unit, v = 40, last = performance.now(); over.classList.add("dropping");
+          const fall = now => { const dt = clamp((now - last) / 1000, 0, 0.05); last = now; v = Math.min(900, v + 760 * dt); y += v * dt; e.setAttribute("transform", `translate(${px.toFixed(1)} ${y.toFixed(1)}) scale(${big.toFixed(2)} ${(big * (1 + v / 1100)).toFixed(2)})`); if (y < tall + 30) requestAnimationFrame(fall); else over.remove(); };
+          requestAnimationFrame(fall);
+        };
+        hit.addEventListener("click", e => {
+          e.stopPropagation(); if (age < 1.5) return; const n = pokes++ % CROSS.length; mad = 1.9; peck = 0; to = x; words.textContent = CROSS[n]; way = -way;
+          if (n === CROSS.length - 1) volley = 14; else strain = 0.3;
+        });
         const live = now => {
-          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; const land = Math.min(1, age / 1.5), e = 1 - (1 - land) ** 2; let y = 0, bob = 0, tip = 0;
+          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; const land = Math.min(1, age / 1.5), e = 1 - (1 - land) ** 2; let y = 0, bob = 0, tip = 0, squat = 0;
           if (land < 1) { y = -230 * (1 - e) ; tip = 12 * (1 - e); wing.setAttribute("transform", `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(age * 27)).toFixed(2)})`); legs.setAttribute("opacity", land > 0.8 ? 1 : 0); }
           else {
-            wing.setAttribute("transform", ""); legs.setAttribute("opacity", 1);
-            if (Math.abs(to - x) > 0.5) { way = Math.sign(to - x); x += way * Math.min(Math.abs(to - x), 15 * dt); walk += dt * 11; bob = -0.9 * Math.abs(Math.sin(walk)); tip = 4 * Math.sin(walk); }
+            legs.setAttribute("opacity", 1); wing.setAttribute("transform", mad > 0 ? `translate(0 -4) scale(1.3 ${(2.4 * Math.sin(age * 34)).toFixed(2)})` : "");
+            if (mad > 0) { mad -= dt; y = -7 * Math.abs(Math.sin(mad * 9)); tip = 7 * Math.sin(age * 40); }
+            else if (strain <= 0 && Math.abs(to - x) > 0.5) { way = Math.sign(to - x); x += way * Math.min(Math.abs(to - x), 24 * dt); walk += dt * 13; bob = -1.2 * Math.abs(Math.sin(walk)); tip = 5 * Math.sin(walk); }
             else if (peck > 0) { peck -= dt; tip = 30 * Math.max(0, Math.sin((1.2 - peck) * TAU / 0.6)); }
-            else if ((wait -= dt) < 0) { wait = 1 + 3.5 * Math.random(); const pick = Math.random(); if (pick < 0.5) to = small.matches ? -32 + 26 * Math.random() : -75 + 72 * Math.random(); else if (pick < 0.8) peck = 1.2; else way = -way; }
+            else if ((wait -= dt) < 0) { wait = 0.8 + 2.6 * Math.random(); const pick = Math.random(), far = reach(); if (pick < 0.6) to = clamp(x + (Math.random() < 0.5 ? -1 : 1) * (15 + 80 * Math.random()), far, -5); else if (pick < 0.85) peck = 1.2; else way = -way; }
+            if (x < reach() - 1) { x = to = reach(); }
+            if (volley > 0) { const was = Math.ceil(volley); volley = Math.max(0, volley - dt * 9); if (Math.ceil(volley) < was) drop(); }
+            else if (strain > 0) { strain -= dt; squat = Math.sin(Math.PI * clamp(1 - strain / 0.6, 0, 1)); if (strain <= 0) drop(); }
+            else if ((urge -= dt) < 0) { urge = 4 + 6 * Math.random(); strain = 0.6; }
           }
-          const s = 1.15, fly = land < 1 ? 150 * (1 - e) : 0;
-          g.setAttribute("opacity", 1); g.setAttribute("transform", `translate(${(x - fly).toFixed(2)} ${(y - 13 * s).toFixed(2)}) scale(${(land < 1 ? 1 : way) * s} ${s})`); body.setAttribute("transform", `translate(0 ${bob.toFixed(2)}) rotate(${tip.toFixed(1)} 2 6)`);
-          const step = Math.abs(to - x) > 0.5 && land === 1 ? 2.4 * Math.sin(walk) : 0; legs.setAttribute("d", `M0 5L${step.toFixed(1)} 12M4 5L${(4 - step).toFixed(1)} 12`);
+          const s = 1.15 * (mad > 0 ? 1.22 : 1), fly = land < 1 ? 150 * (1 - e) : 0, cross = mad > 0;
+          g.setAttribute("opacity", 1); g.setAttribute("transform", `translate(${(x - fly).toFixed(2)} ${(y - 13 * s).toFixed(2)}) scale(${(land < 1 ? 1 : way) * s} ${s})`); body.setAttribute("transform", `translate(0 ${(bob + 2.5 * squat).toFixed(2)}) rotate(${(tip + 9 * squat).toFixed(1)} 2 6)`);
+          brow.setAttribute("opacity", cross ? 1 : 0); skin.setAttribute("fill", cross ? "#f08a7c" : "#b9bfc6"); wing.setAttribute("fill", cross ? "#cf5a4c" : "#7f8992");
+          talk.setAttribute("opacity", cross ? 1 : 0); if (cross) { const w = words.textContent.length * 5.9 + 14, mx = Math.min(x, 17 - w / 2); words.setAttribute("x", mx); words.setAttribute("y", -57); bubble.setAttribute("d", `M${mx - w / 2} -70H${mx + w / 2}V-51H${x + 5}L${x + 1} -45L${x - 4} -51H${mx - w / 2}Z`); }
+          const step = Math.abs(to - x) > 0.5 && land === 1 && !cross && strain <= 0 ? 2.8 * Math.sin(walk) : 0; legs.setAttribute("d", `M0 5L${step.toFixed(1)} 12M4 5L${(4 - step).toFixed(1)} 12`);
           requestAnimationFrame(live);
         };
         requestAnimationFrame(live);
