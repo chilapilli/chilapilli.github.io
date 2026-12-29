@@ -959,7 +959,16 @@
        The columns count how far left or right of the middle each dart landed, and the line is the shape to expect from every throw so far. */
     darts(add) {
       const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], MM = 1.09, BIN = 14, EDGE = 16, OVER = "stroke:#111;stroke-width:9px;paint-order:stroke;", LEFT = "\u2665\uFE0E", GONE = "\u2661\uFE0E";
-      const board = add("g"), on = (tag, attrs) => { const e = add(tag, attrs); board.append(e); return e; }, press = presses(board);
+      const board = add("g"), on = (tag, attrs) => { const e = add(tag, attrs); board.append(e); return e; }, press = [];
+      /* A mouse throws on the click. A finger throws when it lets go: a quick tap goes where it landed, and holding on floats the ring up above the finger. */
+      const svg = board.ownerSVGElement; let held = null;
+      const place = e => { const q = svg.getBoundingClientRect(), u = 460 / q.height; return [(e.clientX - q.left - q.width / 2) * u, (e.clientY - q.top) * u - 230, 74 * u]; };
+      const aim = () => [held.x, held.y - held.up * clamp((performance.now() - held.t - 160) / 160, 0, 1)];
+      const hold = e => { const [x, y, up] = place(e); held = { x, y, up, t: held ? held.t : performance.now() }; };
+      svg.addEventListener("pointerdown", e => { if (e.pointerType === "touch" && mode === "play") { held = null; hold(e); } else press.push(place(e)); });
+      svg.addEventListener("pointermove", e => { if (held) hold(e); });
+      svg.addEventListener("pointerup", e => { if (!held) return; hold(e); if (mode === "play") press.push(aim()); held = null; });
+      svg.addEventListener("pointercancel", () => { held = null; });
       const wedge = (i, a, b) => { const p = (r, t) => `${(r * MM * Math.sin(t)).toFixed(1)} ${(-r * MM * Math.cos(t)).toFixed(1)}`, l = (i - 0.5) * Math.PI / 10, h = (i + 0.5) * Math.PI / 10; return `M${p(a, l)}L${p(b, l)}A${b * MM} ${b * MM} 0 0 1 ${p(b, h)}L${p(a, h)}A${a * MM} ${a * MM} 0 0 0 ${p(a, l)}Z`; };
       const paint = (fill, odd, bands) => on("path", { fill, stroke: "none", d: ORDER.map((_, i) => i % 2 === odd ? bands.map(b => wedge(i, ...b)).join("") : "").join("") });
       paint("#efe6d2", 1, [[15.9, 99], [107, 162]]); paint("#262626", 0, [[15.9, 99], [107, 162]]); const lit = on("path", { fill: "#ffd84d", stroke: "none" }); paint("#c8372d", 0, [[99, 107], [162, 170]]); paint("#2f8a55", 1, [[99, 107], [162, 170]]);
@@ -970,7 +979,8 @@
       const dart = into => { const g = add("g", { opacity: 0 }), put = (d, stroke, width, fill = "none") => g.append(add("path", { d, stroke, "stroke-width": width, fill })); into?.append(g); put("M0 0L5 13", "#ddd", 2.4); put("M5 13L14 37", "#111", 9); put("M5 13L14 37", "#c9a23a", 5.5); put("M14 37L19 50", "#eee", 2.6); put("M17 45L10 62L22 58L34 54L24 42Z", "#111", 2, "#ff7a45"); return g; };
       const fresh = dart(board), flying = dart(), ring = add("circle", { "stroke-width": 3.4, stroke: "#ffd84d" }), cross = add("path", { "stroke-width": 3, stroke: "#ffd84d" }), shout = add("text", { "text-anchor": "middle" });
       const heap = add("path"), bell = add("path", { "stroke-width": 3 }), base = add("path", { "stroke-width": 1.6 }), fuse = add("path", { "stroke-width": 8, stroke: "#ffd84d" });
-      const words = ["left", "middle", "right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; }), task = add("text"), lives = add("text", { "text-anchor": "end" }), tally = add("text");
+      const words = ["left", "middle", "right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; }), task = add("text"), lives = add("text", { "text-anchor": "end" }), tally = add("text"), how = add("text", { "text-anchor": "middle" }), thumbs = matchMedia("(pointer: coarse)");
+      let grow = 0;      // on a phone the board fills the box during a round, and makes room for the columns afterwards
       const r = random(Date.now() | 0), grid = range(-EDGE - 0.5, EDGE + 0.5, 132), expect = grid.map(() => 0);
       let mode = "ready", goal = 0, hits = 0, points = 0, hearts = 3, left = 0, best = 0, spin = 0, clock = 0, slide = 0, shot = null, darts = [], pile = [], flash = 0, cry = [0, 0, "", "#fff"], shake = 0, pause = 0;
       const count = (x, sd) => grid.forEach((b, i) => { expect[i] += BIN / sd / Math.sqrt(2 * Math.PI) * Math.exp(-(((b * BIN - x) / sd) ** 2) / 2); });
@@ -980,10 +990,11 @@
       const limit = () => Math.max(2.6, 7 - 0.35 * hits), next = () => { let n; do n = Math.floor(r() * 20); while (n === goal); goal = n; left = limit(); };
       const lose = text => { hearts--; cry = [cry[0], cry[1], text, "#ff8a7d"]; flash = 1.2; if (hearts <= 0) { mode = "over"; best = Math.max(best, points); pause = 0.8; } else next(); };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
-        const wide = s.half > 420, k = wide ? Math.min(1, (2 * s.half - 220) / 930) : 0.55, col = BIN * k, on_ = mode === "play", calm = still.matches; clock += dt; pause = Math.max(0, pause - dt);
-        const amp = on_ && !calm ? Math.min(wide ? 44 : 52, Math.max(0, hits - 1) * 13) : 0, turn = on_ && !calm ? Math.min(1.1, Math.max(0, hits - 3) * 0.16) * (Math.floor(hits / 4) % 2 ? -1 : 1) : 0;
+        const wide = s.half > 420, on_ = mode === "play", calm = still.matches, aimed = !wide && on_ ? 1 : 0; grow = wide ? 0 : calm ? aimed : grow + clamp(aimed - grow, -4 * dt, 4 * dt);
+        const big_ = grow * grow * (3 - 2 * grow), k = wide ? Math.min(1, (2 * s.half - 220) / 930) : 0.55 + 0.33 * big_, col = BIN * (wide ? k : 0.55); clock += dt; pause = Math.max(0, pause - dt);
+        const amp = on_ && !calm ? Math.min(wide ? 44 : Math.max(0, s.half - 192), Math.max(0, hits - 1) * 13) : 0, turn = on_ && !calm ? Math.min(1.1, Math.max(0, hits - 3) * 0.16) * (Math.floor(hits / 4) % 2 ? -1 : 1) : 0;
         slide += dt * (0.9 + 0.09 * hits); spin += turn * dt; if (!on_) spin *= Math.exp(-4 * dt);
-        const cx = (wide ? -Math.min(300, s.half - 110 - 222 * k) : 0) + amp * Math.sin(slide), cy = wide ? 0 : -100, hx = wide ? Math.min(250, s.half - 110 - 228 * k) : 0, floor = wide ? 172 : 192;
+        const cx = (wide ? -Math.min(300, s.half - 110 - 222 * k) : 0) + amp * Math.sin(slide), cy = wide ? 0 : -100 + 122 * big_, hx = wide ? Math.min(250, s.half - 110 - 228 * k) : 0, floor = wide ? 172 : 192;
         const c = Math.cos(spin), q = Math.sin(spin), size = calm ? 26 : 29 + 15 * Math.cos(clock * (4.4 + 0.25 * hits)), wob = on_ && !calm ? Math.min(16, 3 + 1.6 * hits) : 0, sight = p => [p[0] + wob * k * Math.sin(clock * 2.3), p[1] + wob * k * Math.sin(clock * 3.1 + 1)];
         while (press.length) {
           const p = press.shift(); if (shot || pause) continue;
@@ -1003,18 +1014,19 @@
         digits.forEach((d, i) => { const big = mode === "play" && i === goal; d.e.setAttribute("transform", `translate(${d.x} ${d.y}) rotate(${-spin * 57.2958}) translate(0 ${big ? 8 : 6})`); d.e.setAttribute("style", `font-size:${big ? 27 : 17}px;fill:${big ? "#ffd84d" : "#fff"}`); });
         const old = dots(darts.slice(0, -1)) || "M0 0"; for (const e of [stuck, pricks]) { e.setAttribute("d", old); e.setAttribute("opacity", darts.length > 1 ? 1 : 0); }
         const last = darts[darts.length - 1]; fresh.setAttribute("opacity", last ? 1 : 0); if (last) fresh.setAttribute("transform", `translate(${last[0]} ${last[1]}) rotate(${-spin * 57.2958 + 9 * shake * Math.sin(clock * 60)}) scale(1.15)`); flying.setAttribute("opacity", shot ? 1 : 0);
-        const a = sight([s.gx, s.gy]), aiming = active && !shot; for (const e of [ring, cross]) e.setAttribute("opacity", aiming ? 1 : 0); ring.setAttribute("cx", a[0]); ring.setAttribute("cy", a[1]); ring.setAttribute("r", size * k); cross.setAttribute("d", `M${a[0] - 6} ${a[1]}h12M${a[0]} ${a[1] - 6}v12`);
+        const a = sight(held ? aim() : [s.gx, s.gy]), aiming = active && !shot; for (const e of [ring, cross]) e.setAttribute("opacity", aiming ? 1 : 0); ring.setAttribute("cx", a[0]); ring.setAttribute("cy", a[1]); ring.setAttribute("r", size * k); cross.setAttribute("d", `M${a[0] - 6} ${a[1]}h12M${a[0]} ${a[1] - 6}v12`);
         shout.textContent = flash ? cry[2] : ""; shout.setAttribute("x", cry[0]); shout.setAttribute("y", clamp(cry[1] - 20 - 26 * (1.2 - flash), -190, 200)); shout.setAttribute("style", OVER + `font-size:${wide ? 34 : 23}px;fill:${cry[3]}`);
         const piles = {}; let falling = false, tall = 9; for (const d of pile) tall = Math.max(tall, d.n = piles[d.bin] = (piles[d.bin] || 0) + 1);
-        const row = (wide ? 235 : 100) / Math.max(tall, ...expect); heap.setAttribute("stroke-width", Math.min(col * 0.82, row * 0.9)); heap.setAttribute("opacity", pile.length ? 1 : 0);
+        const row = (wide ? 235 : 100) / Math.max(tall, ...expect); heap.setAttribute("stroke-width", Math.min(col * 0.82, row * 0.9)); heap.setAttribute("opacity", pile.length ? 1 - big_ : 0); for (const e of [bell, base, ...words]) e.setAttribute("opacity", 1 - big_);
         heap.setAttribute("d", dots(pile.map(d => { const end = floor - (d.n - 0.45) * row, top = wide ? -60 : 70; d.fall = Math.max(0, d.fall - dt * 2.6); if (d.fall) falling = true; return [hx + d.bin * col, end + (Math.min(top, end) - end) * (1 - (1 - d.fall) ** 2)]; })) || "M0 0");
         bell.setAttribute("d", line(grid.map((b, i) => [hx + b * col, floor - (expect[i] + 0.2) * row]))); base.setAttribute("d", line([[hx - (EDGE + 0.5) * col, floor], [hx + (EDGE + 0.5) * col, floor]]));
         words.forEach((e, i) => { e.setAttribute("x", hx + (i - 1) * (EDGE + 0.5) * col); e.setAttribute("y", floor + (wide ? 30 : 24)); e.setAttribute("style", `font-size:${wide ? 21 : 18}px`); });
         const L = wide ? hx - (EDGE + 0.5) * col : 14 - s.half, R = wide ? hx + (EDGE + 0.5) * col : s.half - 14, T = wide ? -176 : -198, say = (e, t, x, y, size) => { e.textContent = t; e.setAttribute("x", x); e.setAttribute("y", y); e.setAttribute("style", OVER + `font-size:${size}px`); };
-        say(task, mode === "play" ? `Hit ${ORDER[goal]}` : mode === "over" ? `${points} points` : "Click to start", L, T, wide ? 38 : 24); say(lives, mode === "play" ? LEFT.repeat(hearts) + GONE.repeat(3 - hearts) : "", R, T, wide ? 32 : 24);
-        say(tally, mode === "play" ? `${points}` + (wide ? " points" : "") : mode === "over" ? wide ? `best ${best}. Click to play again` : `best ${best}` : "", L, T + (wide ? 34 : 24), wide ? 22 : 18);
-        const f = clamp(left / limit(), 0, 1); fuse.setAttribute("opacity", mode === "play" && !calm ? 1 : 0); fuse.setAttribute("stroke", f < 0.35 ? "#ff5b4a" : "#ffd84d"); fuse.setAttribute("d", wide ? `M${L} ${T + 54}h${Math.max(0.1, f * (R - L))}` : `M${L} 38h${Math.max(0.1, f * (R - L))}`);
-        return !calm && (active || mode === "play" || falling || !!shot || flash > 0 || pause > 0 || Math.abs(spin) > 0.01) || falling && calm;
+        say(task, mode === "play" ? `Hit ${ORDER[goal]}` : mode === "over" ? `${points} points` : thumbs.matches ? "Tap to start" : "Click to start", L, T, wide ? 38 : 24); say(lives, mode === "play" ? LEFT.repeat(hearts) + GONE.repeat(3 - hearts) : "", R, T, wide ? 32 : 24);
+        say(tally, mode === "play" ? `${points}` + (wide ? " points" : "") : mode === "over" ? wide ? `best ${best}. ${thumbs.matches ? "Tap" : "Click"} to play again` : `best ${best}` : "", L, T + (wide ? 34 : 24), wide ? 22 : 18);
+        say(how, thumbs.matches && mode === "ready" ? "Hold to aim, let go to throw" : "", wide ? hx : cx, wide ? T + 34 : 50, wide ? 22 : 20);
+        const f = clamp(left / limit(), 0, 1); fuse.setAttribute("opacity", mode === "play" && !calm ? 1 : 0); fuse.setAttribute("stroke", f < 0.35 ? "#ff5b4a" : "#ffd84d"); fuse.setAttribute("d", wide ? `M${L} ${T + 54}h${Math.max(0.1, f * (R - L))}` : `M${L} ${38 + 183 * big_}h${Math.max(0.1, f * (R - L))}`);
+        return !calm && (active || mode === "play" || falling || !!shot || flash > 0 || grow > 0 || pause > 0 || Math.abs(spin) > 0.01) || falling && calm;
       } };
     },
 
@@ -1255,6 +1267,7 @@
       svg.append(e); return e;
     }, box, () => wake());
     box.prepend(svg);
+    const above = { kebab: 92, dogs: 74 }[box.dataset.graphic] || 0;      // how many pixels above a finger the thing it holds is drawn
     let x = 0, y = 0, gx = 0, gy = 0, active = false, frame = 0, last = 0;
     const tick = t => {
       if (!svg.clientHeight) { frame = 0; return; }
@@ -1268,8 +1281,10 @@
     const wake = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
     const move = e => {
       const r = svg.getBoundingClientRect();
-      s.gx = gx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1) * s.half; s.gy = gy = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1) * H;
-      active = true; s.touch = e.pointerType === "touch"; wake();
+      s.gx = gx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1) * s.half; s.touch = e.pointerType === "touch";
+      s.gy = gy = clamp((e.clientY - (s.touch ? above : 0) - r.top) / r.height * 2 - 1, -1, 1) * H;
+      if (above && s.touch && e.type === "pointerdown") { x = gx; y = gy; }      // it appears there, rather than sliding across everything on the way
+      active = true; wake();
     };
     const leave = () => { [gx, gy] = g.home(s); active = false; wake(); };
     svg.addEventListener("pointerdown", move); svg.addEventListener("pointermove", move);
@@ -1315,13 +1330,13 @@
           };
           const drop = keep => {
             if (!held) return;
-            held = false; list.classList.remove("moving"); c.classList.remove("held");
+            held = false; list.classList.remove("moving", "lifted"); c.classList.remove("held");
             const end = to; to = k; slide(0);
             if (keep && end !== k) place(k, end);
           };
           c.addEventListener("pointerdown", e => {
             if (e.button) return;
-            held = true; from = e.clientX; to = k; step = chips[1].offsetLeft - chips[0].offsetLeft;
+            held = true; list.classList.toggle("lifted", e.pointerType === "touch"); from = e.clientX; to = k; step = chips[1].offsetLeft - chips[0].offsetLeft;
             c.setPointerCapture(e.pointerId); c.classList.add("held"); list.classList.add("moving"); root.classList.remove("hint");
           });
           c.addEventListener("pointermove", e => {

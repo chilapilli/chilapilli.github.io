@@ -47,8 +47,9 @@ main p+p{margin-top:.7em}
 .who{display:flex;align-items:center;justify-content:flex-end;gap:10px;width:104px;font-weight:700;font-size:20px}.girls .who{flex-direction:row-reverse}
 .who i{flex:none;display:grid;place-items:center;width:38px;height:38px;border:2.6px solid #fff;border-radius:50%;font-style:normal;font-size:18px}
 .boys .who i,.person.on .who i{background:#fff;color:var(--ink)}
-.list{display:flex;gap:6px;--step:44px}
-.stage .list button{position:relative;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding-bottom:8px}
+.list{display:flex;gap:6px;--step:44px;transition:transform .14s;transform-origin:0 50%}.girls .list{transform-origin:100% 50%}
+.list.lifted{position:relative;z-index:5;transform:translateY(-68px) scale(1.5);background:var(--ink);box-shadow:0 0 0 5px var(--ink),0 0 0 6.5px #fff}
+.stage .list button{position:relative;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding-bottom:8px}
 .list button::after{content:"";position:absolute;left:50%;bottom:4px;width:15px;height:3px;margin-left:-7.5px;background:radial-gradient(circle,currentColor 1.2px,transparent 1.5px) 0 0/5px 3px;opacity:.85}
 .list.moving button{transition:transform .16s}.stage .list button.held{z-index:1;cursor:grabbing;transition:none;background:#fff;color:var(--ink);opacity:1;box-shadow:0 0 0 3px var(--ink),0 0 0 5px #fff}
 @media(prefers-reduced-motion:no-preference){.hint .boys .person:nth-child(2) button:first-child{z-index:1;animation:drag 2.6s .7s 3}.hint .boys .person:nth-child(2) button:nth-child(2){animation:yield 2.6s .7s 3}}
@@ -64,7 +65,7 @@ main p+p{margin-top:.7em}
 .amount input{-webkit-appearance:none;appearance:none;width:clamp(120px,18vw,260px);height:32px;margin:0;background:linear-gradient(#fff,#fff) center/100% 2.6px no-repeat;cursor:pointer}
 .amount input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:#fff;border:0;border-radius:0}.amount input::-moz-range-thumb{width:22px;height:22px;background:#fff;border:0;border-radius:0}
 .amount input:focus-visible{outline:3px solid var(--physics);outline-offset:3px}
-[data-graphic=flight] svg,[data-graphic=tones] svg,[data-graphic=vans] svg,[data-graphic=stops] svg{touch-action:none}
+[data-graphic=flight] svg,[data-graphic=tones] svg,[data-graphic=vans] svg,[data-graphic=stops] svg,[data-graphic=dogs] svg,[data-graphic=kebab] svg,[data-graphic=darts] svg{touch-action:none}
 .bus{position:absolute;z-index:1;top:14px;right:calc(var(--g) + 84px);width:330px;height:calc(var(--sh) - 22px);display:flex;flex-direction:column;justify-content:space-between;gap:10px}
 .times{background:#000;border:2px solid #fff;padding:10px 14px 12px;font-variant-numeric:tabular-nums}.stage .times b{font-size:22px;padding:0}.times small{display:block;font-size:14px;opacity:.75;margin-bottom:5px}
 .times div{display:grid;grid-template-columns:46px minmax(0,1fr) auto 34px;gap:4px;height:29px;align-items:center;color:#ffb52e;font-weight:700;font-size:18px;white-space:nowrap}.times i,.times em{font-style:normal}.times span{overflow:hidden;text-overflow:ellipsis}.times strong{color:#ff7566;text-align:right}
@@ -107,6 +108,6 @@ footer{display:flex;gap:1.2em}
 <p>Found a mistake, or just want to say hi? <a href="mailto:chi.tsang.25@ucl.ac.uk">Send me an email</a>. There’s also <a href="matthew-tsang-cv.pdf">my CV</a>.</p>
 </div></main>
 <footer><a href="matthew-tsang-cv.pdf">CV</a><a href="https://github.com/chilapilli" rel="me">GitHub</a><a href="https://www.linkedin.com/in/matthewtsang056" rel="me">LinkedIn</a></footer>
-<script src="about.js?v=fe08369c"></script>
+<script src="about.js?v=3aa8f46f"></script>
 </body>
 </html>
