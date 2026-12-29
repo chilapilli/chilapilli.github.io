@@ -134,8 +134,10 @@
     if (thrown.length === 3) thrown = []; thrown.push({at: p, name, pts}); mark(); });
   mark();
 
-  // ---------- football still: who is who
-  const still = $('#still'), who = $('button', still); who.onclick = () => { const on = still.classList.toggle('marked'); who.setAttribute('aria-pressed', on); };
+  // ---------- football clip: plays while you can see it, unless you paused it
+  const clip = $('#clip video'); let auto = false, stopped = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  clip.onpause = () => { if (!auto && !clip.seeking) stopped = true; auto = false; }; clip.onplay = () => { stopped = false; };
+  seen(clip, on => { if (on) { if (!stopped) clip.play().catch(() => {}); } else if (!clip.paused) { auto = true; clip.pause(); } });
 
   // ---------- bus stops: drag through five elections
   const ST = $('#stops'), YEARS = [1997, 2001, 2005, 2010, 2015], COUNT = [12757, 17180, 34957, 7630, 1629];
