@@ -145,10 +145,11 @@
     sum.textContent = thrown.length === 3 ? `Three darts: ${t}. ` + (t === 180 ? 'One hundred and eighty!' : t >= 100 ? 'Very nice.' : t < 10 ? 'Oh dear.' : 'Tap again for a new turn.') : thrown.length ? `${t} so far` : 'You get three darts.'; }
   views.forEach((v, i) => v.onclick = e => { if (!v.classList.contains('main')) { views.forEach(o => o.classList.toggle('main', o === v)); return; }
     const r = v.getBoundingClientRect(), p = toBoard(cams[i], (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), [name, pts] = score(...p);
-    if (thrown.length === 3) thrown = []; thrown.push({at: p, name, pts}); mark(); });
+    if (darts.classList.contains('found')) uncover(false); if (thrown.length === 3) thrown = []; thrown.push({at: p, name, pts}); mark(); });
   views.forEach((v, i) => { const s = (t, a, text) => { const n = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) n.setAttribute(k, a[k]); if (text) n.textContent = text; return n; }, g = s('svg', {viewBox: '4 4 922 692', 'aria-hidden': 'true'});
     FOUND[i].forEach(([, , d]) => g.append(s('path', {d}))); FOUND[i].forEach(([n, [x, y]]) => g.append(s('circle', {cx: x, cy: y, r: 9}), s('text', {x: x + 14, y: y + 26}, n))); v.append(g); });
-  const reveal = $('.reveal', darts); reveal.onclick = () => { const on = darts.classList.toggle('found'); reveal.setAttribute('aria-pressed', on); if (on) { thrown = []; mark(); told.textContent = 'Six darts, 72 points'; sum.textContent = 'Only camera 1 can see all six.'; } else mark(); };
+  const ways = $$('.pick button', darts), uncover = on => { darts.classList.toggle('found', on); ways.forEach((b, i) => b.setAttribute('aria-pressed', on === !!i)); if (on) { thrown = []; mark(); told.textContent = 'Six darts, 72 points'; sum.textContent = 'Only camera 1 can see all six.'; } else mark(); };
+  ways.forEach((b, i) => b.onclick = () => uncover(!!i));
   mark();
 
 
