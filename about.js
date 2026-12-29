@@ -1602,7 +1602,7 @@
   stage.addEventListener("touchend", e => { if (!e.target.closest(".graphic svg") || e.target.closest("button")) return; if (e.timeStamp - tapped < 400 && e.cancelable) e.preventDefault(); tapped = e.timeStamp; }, { passive: false });
   const count = stage.querySelector(".count");
   let at = 0;
-  const go = step => { slides[at].hidden = true; at = (at + step + slides.length) % slides.length; slides[at].hidden = false; count.textContent = `${at + 1}/${slides.length}`; };
+  const go = step => { slides[at].hidden = true; at = (at + step + slides.length) % slides.length; slides[at].hidden = false; count.textContent = at < slides.length - 1 ? `${at + 1}/${slides.length - 1}` : ""; };      // the last panel is the way to the projects, not a game
   stage.querySelector(".prev").addEventListener("click", () => go(-1));
   stage.querySelector(".next").addEventListener("click", () => go(1));
   stage.addEventListener("keydown", e => { if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); });
