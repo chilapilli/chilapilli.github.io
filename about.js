@@ -1335,7 +1335,7 @@
       return side;
     });
     sides[0].after(ties);
-    const bar = make("div", "bar", "", root), run = make("button", "run", "Match them", bar), mix = make("button", "", "Shuffle", bar), say = make("span", "say", "", bar);
+    const bar = make("div", "bar", "", root), run = make("button", "play", "Run Gale-Shapley", root.parentNode), mix = make("button", "", "Shuffle", bar), say = make("span", "say", "", bar);
     run.type = mix.type = "button"; say.setAttribute("aria-live", "polite");
 
     /* The stage. The girls stand along the back, the boys queue at the front, and each step of the algorithm is acted out. */
@@ -1464,16 +1464,16 @@
     }
     const step = quick => {
       const s = flow.next();
-      if (s.done) { flow = null; run.textContent = "Watch again"; say.textContent = "Done. No pair would rather run off together."; finale(); }
+      if (s.done) { flow = null; run.textContent = "Run it again"; say.textContent = "Done. No pair would rather run off together."; finale(); }
       else if (!quick) { say.textContent = s.value.text; timer = setTimeout(() => step(), perform(s.value)); }
     };
-    const reset = text => { clearTimeout(timer); flow = null; asking = null; partner = {}; turned.clear(); run.textContent = "Match them"; say.textContent = text; show(); };
+    const reset = text => { clearTimeout(timer); flow = null; asking = null; partner = {}; turned.clear(); run.textContent = "Run Gale-Shapley"; say.textContent = text; show(); };
     run.addEventListener("click", () => {
       if (flow) { clearTimeout(timer); while (flow) step(true); return; }
       reset(""); party = false; for (const p of people) { calm(p); p.asking = undefined; } speak(); curtain(true); settle(true); flow = propose(); run.textContent = "Skip to end"; say.textContent = "The boys line up."; timer = setTimeout(() => step(), 900);
     });
     mix.addEventListener("click", () => {
-      if (!board.hidden) shuffle(); else { if (flow) { clearTimeout(timer); while (flow) step(true); } curtain(false); run.textContent = "Match them"; say.textContent = "Drag the letters to change the order."; show(); }
+      if (!board.hidden) shuffle(); else { if (flow) { clearTimeout(timer); while (flow) step(true); } curtain(false); run.textContent = "Run Gale-Shapley"; say.textContent = "Drag the letters to change the order."; show(); }
     });
     const shuffle = () => {
       lists.forEach(l => { for (let k = 2; k; k--) { const n = Math.floor(Math.random() * (k + 1)); [l[k], l[n]] = [l[n], l[k]]; } });
@@ -1481,6 +1481,72 @@
     };
     root.append(bar); root.classList.add("hint"); reset("Drag the letters to change the order.");
     new ResizeObserver(show).observe(root);
+  }
+
+  /* The last panel: a stick man holds the projects button over his head. He tires, moans, drops it on himself and tries again.
+     Point at the button and he freezes, so it never moves away from a click. */
+  const holder = document.querySelector(".end div");
+  if (holder) {
+    const sign = holder.querySelector("a"), svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("aria-hidden", "true"); holder.prepend(svg);
+    const add = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.append(e); return e; };
+    const limbs = add("path", { "stroke-width": 5 }), head = add("ellipse", { "stroke-width": 4 }), face = add("path", { "stroke-width": 3 }), sweat = add("path", { "stroke-width": 3 }), words = add("text");
+    const MOANS = [["Click it."], ["Any time", "you like."], ["It’s quite heavy,", "you know."], ["I was told", "five minutes."], ["My arms have", "gone numb."], ["He pays me", "in kebabs."], ["Please."], ["PLEASE."]];
+    const EVERY = 2, TIRED = MOANS.length * EVERY, GRAB = 0.9, LIE = 2.6, LIFT = 1.4;
+    let W = 0, H = 0, G = 1, t = 0, mode = "hold", sag = 0, speed = 0, tilt = 0, eager = false, poked = 0, last = 0, frame = 0, seen = false, tries = 0, said = "", narrow = false;
+    const speak = lines => {
+      if (lines.join() === said) return; said = lines.join(); const size = narrow ? 19 : clamp(G * 0.1, 16, 25);
+      words.replaceChildren(...(narrow ? [lines.join(" ")] : lines).map((l, i) => { const e = document.createElementNS(NS, "tspan"); e.setAttribute("x", narrow ? W / 2 : W / 2 + G * 0.36); e.setAttribute("dy", i ? size * 1.15 : 0); e.textContent = l; return e; }));
+      words.setAttribute("text-anchor", narrow ? "middle" : "start"); if (!narrow) words.setAttribute("y", H - G * 0.5); words.style.fontSize = size + "px";
+    };
+    const measure = () => { W = holder.clientWidth; H = holder.clientHeight; if (!W) return; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); G = H - 8 - sign.offsetTop - sign.offsetHeight; narrow = W < G * 0.72 + 420; said = ""; draw(); };
+    const draw = () => {
+      const F = H - 8, tired = clamp(sag / (G * 0.26), 0, 1), low = Math.min(sag, G * 0.3), k = clamp((G - sag) / (G - low), 0, 1), Y = y => F - y * k, cx = W / 2, n = v => v.toFixed(1);
+      sign.style.transform = `translateY(${n(sag)}px) rotate(${tilt.toFixed(2)}deg)`;
+      const flat = mode === "flat", happy = eager && mode === "hold", hip = G * 0.42 - low, neck = hip + G * 0.27, lean = Math.sin(tilt / 57.3) * G * 0.5, foot = G * 0.11;
+      const half = Math.max(0, (G * 0.225) ** 2 - (hip / 2) ** 2), knee = foot * 0.5 + Math.sqrt(half), hand = G * 0.2;
+      let d = "";
+      if (flat) { const top = F - sign.offsetHeight; for (const s of [-1, 1]) for (const q of [0, 9]) d += `M${n(cx + s * (G * 0.2 + q))} ${n(top + 3)}v-9`; }
+      else {
+        d = `M${n(cx + lean)} ${n(Y(neck))}L${n(cx)} ${n(Y(hip))}`;
+        for (const s of [-1, 1]) {
+          d += `M${n(cx)} ${n(Y(hip))}L${n(cx + s * knee)} ${n(Y(hip / 2 + 2))}L${n(cx + s * foot)} ${n(F)}h${s * 9}`;
+          const up = G - low - Math.tan(tilt / 57.3) * s * hand; d += `M${n(cx + lean)} ${n(Y(neck - G * 0.02))}L${n(cx + lean + s * G * 0.17)} ${n(Y(neck + G * 0.07))}L${n(cx + s * hand)} ${n(Y(up - 3))}`;
+        }
+      }
+      limbs.setAttribute("d", d);
+      const r = G * 0.085, hx = cx + (flat ? 0 : lean), hy = flat ? F - sign.offsetHeight - r * 0.55 : Y(neck + r), ry = flat ? r : r * Math.max(k, 0.15);
+      head.setAttribute("cx", n(hx)); head.setAttribute("cy", n(hy)); head.setAttribute("rx", n(r)); head.setAttribute("ry", n(ry)); head.style.fill = "#111";
+      const e = r * 0.38, x = (a, b) => `M${n(hx + a - 3)} ${n(hy + b - 3)}l6 6m0 -6l-6 6`, up = -r * 0.18, m = r * 0.42;
+      face.setAttribute("d", k < 0.5 && !flat ? "" : flat ? x(-e, -2) + x(e, -2)
+        : (tired > 0.75 && !happy ? `M${n(hx - e - 3)} ${n(hy + up - 2)}l6 3M${n(hx + e + 3)} ${n(hy + up - 2)}l-6 3` : `M${n(hx - e)} ${n(hy + up)}v.1M${n(hx + e)} ${n(hy + up)}v.1`)
+        + `M${n(hx - e)} ${n(hy + m)}q${n(e)} ${n(happy ? r * 0.45 : -r * 0.4 * tired)} ${n(2 * e)} 0`);
+      if (narrow) words.setAttribute("y", n(sign.offsetTop + sag - (flat ? r * 2 + 8 : 14)));
+      let drops = ""; if (mode === "hold" && !happy && tired > 0.3 && !still.matches) for (let i = 0; i < 4; i++) { const u = (t * 1.1 + i / 4) % 1, s = i % 2 ? 1 : -1; drops += `M${n(hx + s * (r * 1.3 + u * G * 0.12))} ${n(hy - r * 0.6 - Math.sin(u * 2.6) * G * 0.05 + u * u * G * 0.12)}v5`; }
+      sweat.setAttribute("d", drops);
+    };
+    const step = now => {
+      frame = 0; if (!seen || !W) return; const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; poked -= dt;
+      if (mode === "hold") {
+        if (eager) speak(["Yes!", "That one!"]);
+        else {
+          t += dt; const u = clamp(t / TIRED, 0, 1); sag += (G * 0.26 * u - sag) * Math.min(1, dt * 5);
+          tilt = Math.sin(t * 1.7) * (0.6 + 1.6 * u) + Math.sin(t * 31) * 0.35 * u * u;
+          speak(poked > 0 ? ["Not me.", "The button."] : t > TIRED ? ["Oh no."] : tries && t < EVERY ? ["We don’t talk", "about that."] : MOANS[Math.min(MOANS.length - 1, Math.floor(t / EVERY))]);
+          if (t > TIRED + GRAB) { mode = "fall"; speed = 0; }
+        }
+      } else if (mode === "fall") {
+        speed += G * 9 * dt; sag += speed * dt; tilt *= 1 - Math.min(1, dt * 8);
+        if (sag >= G) { sag = G; if (speed > G * 0.9) speed *= -0.22; else { mode = "flat"; tilt = t = 0; tries++; } }
+      } else if (mode === "flat") { speak(poked > 0 ? ["Ow."] : t < 0.7 ? [""] : [tries > 1 ? "Again." : "I’m fine."]); t += dt; if (t > LIE && !eager) { mode = "lift"; t = 0; } }
+      else if (!eager) { t += dt; const u = clamp(t / LIFT, 0, 1); sag = G * (1 - u * u * (3 - 2 * u)); tilt = Math.sin(t * 24) * 1.2 * (1 - u); speak(["Hnnngh."]); if (u === 1) { mode = "hold"; t = 0; sag = 0; } }
+      draw(); frame = requestAnimationFrame(step);
+    };
+    const wake = () => { if (!seen || frame) return; if (still.matches) { speak(["Click it.", "It’s heavy."]); draw(); return; } last = performance.now(); frame = requestAnimationFrame(step); };
+    for (const [on, off] of [["pointerenter", "pointerleave"], ["focus", "blur"]]) { sign.addEventListener(on, () => { eager = true; }); sign.addEventListener(off, () => { eager = false; }); }
+    svg.addEventListener("pointerdown", () => { poked = 1.8; });
+    new ResizeObserver(() => { measure(); wake(); }).observe(holder);
+    new IntersectionObserver(es => { const on = es[es.length - 1].isIntersecting; if (on && !seen) { mode = "hold"; t = sag = tilt = tries = 0; } seen = on; if (on) measure(); wake(); }).observe(holder);
   }
 
   const stage = document.querySelector(".stage"), slides = [...stage.querySelectorAll(".graphic")];
