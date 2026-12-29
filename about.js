@@ -18,6 +18,9 @@
   };
 
   /* A layer over the whole page, for things that escape the black box. at(x, y) turns drawing units into page pixels. */
+  // there is a secret in one of the full stops
+  document.querySelector(".dot").addEventListener("click", e => { const on = e.currentTarget.getAttribute("aria-expanded") !== "true"; e.currentTarget.setAttribute("aria-expanded", on); document.querySelector(".secret").hidden = !on; });
+
   const pageLayer = svg => {
     const page = document.documentElement, q = svg.getBoundingClientRect(), k = q.height / (2 * H), ox = q.left + q.width / 2 + scrollX, oy = q.top + q.height / 2 + scrollY, wide = page.clientWidth, tall = page.scrollHeight;
     const over = document.createElementNS(NS, "svg"); over.setAttribute("aria-hidden", "true");
@@ -684,20 +687,30 @@
         put(body, "path", { d: "M12.5 -10.5h0", stroke: "#17110f", "stroke-width": 2.6 }); const brow = put(body, "path", { d: "M8.5 -15.5L15 -12.5", stroke: "#17110f", "stroke-width": 2.2, opacity: 0 }), hit = put(g, "circle", { cx: 1, cy: 0, r: 23, fill: "#fff", "fill-opacity": 0, stroke: "none" }); hit.style.cssText = "pointer-events:all;cursor:pointer;touch-action:manipulation";
         const talk = put(nest, "g", { opacity: 0 }), bubble = put(talk, "path", { fill: "#fff", stroke: "#17110f", "stroke-width": 1.6 }), words = put(talk, "text", { "text-anchor": "middle", style: "font-size:11px;font-weight:700;fill:#17110f" });
         const CROSS = ["Oi.", "Do you mind?", "I live here now.", "Coo off.", "Right. That’s it."], small = matchMedia("(max-width:800px)");
-        let x = -20, to = -20, way = -1, age = 0, wait = 1.5, peck = 0, walk = 0, before = performance.now(), mad = 0, pokes = 0, strain = 0, urge = 5, volley = 0;
+        let x = -20, to = -20, way = -1, age = 0, wait = 1.5, peck = 0, walk = 0, before = performance.now(), mad = 0, pokes = 0, strain = 0, urge = 5, volley = 0, left = 0, gone = [0, 0]; const AWAY = 7;
         const size = () => { nest.style.width = small.matches ? "137px" : "195px"; nest.style.height = small.matches ? "63px" : "90px"; }; size(); small.addEventListener("change", size);
         const reach = () => { const q = box.getBoundingClientRect(), unit = nest.clientWidth / 130 || 1; return clamp(47 - (q.right - title.getBoundingClientRect().right - 6) / unit, -300, -8); };      // as far along as the title lets it
         const drop = () => {      // off the back, in front of everything and out of the bottom of the page
-          const { over, tall } = pageLayer(nest), q = nest.getBoundingClientRect(), unit = q.width / 130, px = q.right + scrollX - (20 - (x - way * 18)) * unit + (volley ? (Math.random() - 0.5) * 26 : 0), e = put(over, "path", { d: "M0 -9C1 -4 4 -1 4 2A4 4 0 0 1 -4 2C-4 -1 -1 -4 0 -9Z", fill: POO, stroke: "#17110f", "stroke-width": 0.9 }), big = (1.5 + Math.random() * 0.7) * Math.max(0.85, unit / 1.5); let y = q.bottom + scrollY - 9 * unit, v = 40, last = performance.now(); over.classList.add("dropping");
+          const { over, tall } = pageLayer(nest), q = nest.getBoundingClientRect(), unit = q.width / 130, px = q.right + scrollX - (20 - (x + gone[0] - way * 18)) * unit + (volley ? (Math.random() - 0.5) * 26 : 0), e = put(over, "path", { d: "M0 -9C1 -4 4 -1 4 2A4 4 0 0 1 -4 2C-4 -1 -1 -4 0 -9Z", fill: POO, stroke: "#17110f", "stroke-width": 0.9 }), big = (1.5 + Math.random() * 0.7) * Math.max(0.85, unit / 1.5); let y = q.bottom + scrollY + (gone[1] - 9) * unit, v = 40, last = performance.now(); over.classList.add("dropping");
           const fall = now => { const dt = clamp((now - last) / 1000, 0, 0.05); last = now; v = Math.min(900, v + 760 * dt); y += v * dt; e.setAttribute("transform", `translate(${px.toFixed(1)} ${y.toFixed(1)}) scale(${big.toFixed(2)} ${(big * (1 + v / 1100)).toFixed(2)})`); if (y < tall + 30) requestAnimationFrame(fall); else over.remove(); };
           requestAnimationFrame(fall);
         };
-        hit.addEventListener("click", e => {
-          e.stopPropagation(); if (age < 1.5) return; const n = pokes++ % CROSS.length; mad = 1.9; peck = 0; to = x; words.textContent = CROSS[n]; way = -way;
-          if (n === CROSS.length - 1) volley = 14; else strain = 0.3;
+        hit.addEventListener("click", e => e.stopPropagation());
+        hit.addEventListener("pointerdown", e => {      // off it goes, straight away, with a parting word and something to remember it by
+          e.stopPropagation(); if (left > 0) return; const n = pokes++ % CROSS.length; if (age < 1.5) { x -= 150 * (1 - Math.min(1, age / 1.5)) ** 2; age = 1.5; }
+          left = AWAY; mad = 1.6; peck = strain = 0; to = x; words.textContent = CROSS[n]; way = x < -45 ? 1 : -1; hit.style.pointerEvents = "none"; if (n === CROSS.length - 1) volley = 14; else drop();
         });
+        const say = on => { talk.setAttribute("opacity", on ? 1 : 0); if (on) { const w = words.textContent.length * 5.9 + 14, mx = Math.min(x, 17 - w / 2); words.setAttribute("x", mx); words.setAttribute("y", -57); bubble.setAttribute("d", `M${mx - w / 2} -70H${mx + w / 2}V-51H${x + 5}L${x + 1} -45L${x - 4} -51H${mx - w / 2}Z`); } };
         const live = now => {
-          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; age += dt; const land = Math.min(1, age / 1.5), e = 1 - (1 - land) ** 2; let y = 0, bob = 0, tip = 0, squat = 0;
+          const dt = clamp((now - before) / 1000, 0, 0.05); before = now; if (left <= 0) age += dt; else {
+            left -= dt; mad -= dt; const t = AWAY - left; gone = [way * 95 * t, -150 * t - 190 * t * t];
+            if (volley > 0) { const was = Math.ceil(volley); volley = Math.max(0, volley - dt * 14); if (Math.ceil(volley) < was) drop(); }
+            const seen = t < 2.2 && x + gone[0] < 12; g.setAttribute("opacity", seen ? 1 : 0); g.setAttribute("transform", `translate(${(x + gone[0]).toFixed(1)} ${(gone[1] - 16).toFixed(1)}) scale(${way * 1.4} 1.4)`); body.setAttribute("transform", "rotate(-24 2 6)"); legs.setAttribute("opacity", 0);
+            wing.setAttribute("transform", `translate(0 -4) scale(1.3 ${(2.8 * Math.sin(t * 40)).toFixed(2)})`); skin.setAttribute("fill", "#f08a7c"); wing.setAttribute("fill", "#cf5a4c"); brow.setAttribute("opacity", 1); say(mad > 0);
+            if (left <= 0) { left = mad = 0; gone = [0, 0]; age = 0; x = to = -20; way = -1; wait = 1.5; hit.style.pointerEvents = "all"; }      // it lives here, so it comes back
+            requestAnimationFrame(live); return;
+          }
+          const land = Math.min(1, age / 1.5), e = 1 - (1 - land) ** 2; let y = 0, bob = 0, tip = 0, squat = 0;
           if (land < 1) { y = -230 * (1 - e) ; tip = 12 * (1 - e); wing.setAttribute("transform", `translate(0 -4) scale(1.3 ${(2.6 * Math.sin(age * 27)).toFixed(2)})`); legs.setAttribute("opacity", land > 0.8 ? 1 : 0); }
           else {
             legs.setAttribute("opacity", 1); wing.setAttribute("transform", mad > 0 ? `translate(0 -4) scale(1.3 ${(2.4 * Math.sin(age * 34)).toFixed(2)})` : "");
@@ -713,7 +726,7 @@
           const s = 1.15 * (mad > 0 ? 1.22 : 1), fly = land < 1 ? 150 * (1 - e) : 0, cross = mad > 0;
           g.setAttribute("opacity", 1); g.setAttribute("transform", `translate(${(x - fly).toFixed(2)} ${(y - 13 * s).toFixed(2)}) scale(${(land < 1 ? 1 : way) * s} ${s})`); body.setAttribute("transform", `translate(0 ${(bob + 2.5 * squat).toFixed(2)}) rotate(${(tip + 9 * squat).toFixed(1)} 2 6)`);
           brow.setAttribute("opacity", cross ? 1 : 0); skin.setAttribute("fill", cross ? "#f08a7c" : "#b9bfc6"); wing.setAttribute("fill", cross ? "#cf5a4c" : "#7f8992");
-          talk.setAttribute("opacity", cross ? 1 : 0); if (cross) { const w = words.textContent.length * 5.9 + 14, mx = Math.min(x, 17 - w / 2); words.setAttribute("x", mx); words.setAttribute("y", -57); bubble.setAttribute("d", `M${mx - w / 2} -70H${mx + w / 2}V-51H${x + 5}L${x + 1} -45L${x - 4} -51H${mx - w / 2}Z`); }
+          say(cross);
           const step = Math.abs(to - x) > 0.5 && land === 1 && !cross && strain <= 0 ? 2.8 * Math.sin(walk) : 0; legs.setAttribute("d", `M0 5L${step.toFixed(1)} 12M4 5L${(4 - step).toFixed(1)} 12`);
           requestAnimationFrame(live);
         };
@@ -731,6 +744,10 @@
         };
         requestAnimationFrame(fly);
       };
+      king.g.ownerSVGElement.addEventListener("pointerdown", e => {      // press a pigeon and it is gone
+        if (still.matches) return; const q = king.g.ownerSVGElement.getBoundingClientRect(), k = q.height / (2 * H), u = (e.clientX - q.left - q.width / 2) / k, v = (e.clientY - q.top - q.height / 2) / k;
+        const hit = flock.filter(b => b !== king && !b.away).map(b => [Math.hypot(u - b.p[0], v - b.p[1]), b]).sort((a, b) => a[0] - b[0])[0]; if (hit && hit[0] < 42) escape(hit[1]);
+      });
       return { home: () => [0, 40], draw(s, x, y, dt, active) {
         if (half !== s.half) {
           half = s.half; const wide = half > 420, k = wide ? 0.9 : 0.66, py = 160 - 200 * k, edge = wide ? half - 125 : half - 20;
