@@ -166,7 +166,7 @@
 
   // ---------- support vector machine: the line that splits two groups best, and gradient descent rolling downhill
   {
-    const box = $('#svm'), cv = $('canvas', box), g = cv.getContext('2d'), tabs = $$('.pick button', box), slide = $('input', box), go = $('.ctl button', box), say = $('.say', box), label = $('label', box), note = $('figcaption', box);
+    const box = $('#svm'), cv = $('canvas', box), g = cv.getContext('2d'), tabs = $$('.pick button', box), slide = $('input', box), go = $('.ctl button', box), say = $('.say', box), label = $('label', box), note = $('figcaption', box), strip = $('.strip', box), c2 = strip.getContext('2d'), FACE = '"Helvetica Neue",Helvetica,Arial,sans-serif';
     const RED = '#ff5a4f', BLUE = '#4d8dff', LAMBDA = .01, N = 20, put = (v, a, b) => Math.max(a, Math.min(b, v));
     let W = 0, H = 0, S = 1, mode = 0, drag = -1, frame = 0, live = false;
 
@@ -189,6 +189,13 @@
       return v;
     };
 
+    // the chart under the picture: a title, then something on the right, then room to draw
+    const chart = (title, right) => {
+      const w = strip.clientWidth, t = strip.clientHeight; c2.clearRect(0, 0, w, t); c2.font = `700 ${w < 480 ? 13 : 15}px ${FACE}`; c2.textBaseline = 'alphabetic'; c2.textAlign = 'left'; c2.fillStyle = '#fff'; c2.fillText(title, 0, 14);
+      c2.textAlign = 'right'; let x = w; for (const [text, col] of [...right].reverse()) { c2.fillStyle = col; c2.fillText(text, x, 14); x -= c2.measureText(text).width + 12; }
+      c2.fillStyle = 'rgba(255,255,255,.08)'; c2.fillRect(0, 24, w, t - 24); return [w, 24, t - 24];
+    };
+
     // ----- split the dots
     let dots = [], spread = .5, line = [0, 0, 0], moved = false;
     const deal = () => { dots = Array.from({length: 2 * N}, (_, i) => ({y: i < N ? 1 : -1, a: Math.random() * 2 - 1, b: Math.random() * 2 - 1})); };
@@ -208,11 +215,14 @@
         if (bad) { g.beginPath(); g.moveTo(x - 3, y - 3); g.lineTo(x + 3, y + 3); g.moveTo(x + 3, y - 3); g.lineTo(x - 3, y + 3); g.lineWidth = 2; g.stroke(); }
       });
       say.textContent = wrong ? `${wrong} on the wrong side` : 'A clean split'; say.style.color = wrong ? '#ffb3ad' : '#7ee0a0';
+      const each = dots.map(d => Math.max(0, 1 - d.y * (p * d.u + q * d.v - b))), total = LAMBDA * (p * p + q * q) + each.reduce((s, x) => s + x, 0) / dots.length;
+      const [w, top, room] = chart(W < 480 ? 'Hinge loss per dot' : 'Hinge loss for each dot', [[`Total loss ${total.toFixed(3)}`, '#fff']]), most = Math.max(2, ...each), wide = w / dots.length;
+      each.forEach((x, i) => { c2.fillStyle = dots[i].y > 0 ? RED : BLUE; const z = Math.max(2, x / most * (room - 4)); c2.fillRect(i * wide + 1, top + room - z, wide - 2, z); });
     };
 
     // ----- roll downhill, on the landscape from the project
     const land = (x, y) => (x * x + y - 11) ** 2 + (x + y * y - 6) ** 2, h = 1e-4, LAST = 200;
-    let start = [0, -3], path = [], step = .005, due = 0, end = '', map = null;
+    let start = [0, -3], step = .003, due = 0, end = true, map = null, turn = 0;
     const slope = ([x, y]) => { const z = land(x, y); return [(land(x + h, y) - z) / h, (land(x, y + h) - z) / h]; };
     const px = x => W / 2 + x * H / 10, py = y => H / 2 - y * H / 10;
     const paint = () => {
@@ -223,28 +233,36 @@
       }
       map = document.createElement('canvas'); map.width = w; map.height = t; map.getContext('2d').putImageData(im, 0, 0);
     };
-    const roll = p => { start = p; path = [p]; end = ''; due = 0; if (calm) while (!end) take(); wake(); };
+    // plain is the project's own gradient descent. Momentum and AdamW are the textbook updates; AdamW moves by about its step size every time, so its steps are 40 times bigger
+    const RACE = [['Plain', RED, (o, d) => o.p.map((x, i) => x - step * d[i])],
+      ['Momentum', '#ffd23f', (o, d) => { o.m = o.m.map((q, i) => .9 * q + d[i]); return o.p.map((x, i) => x - step * o.m[i]); }],
+      ['AdamW', '#3dff8b', (o, d) => { const rate = step * 40, n = o.path.length; o.m = o.m.map((q, i) => .9 * q + .1 * d[i]); o.s = o.s.map((q, i) => .999 * q + .001 * d[i] * d[i]);
+        return o.p.map((x, i) => x * (1 - .01 * rate) - rate * (o.m[i] / (1 - .9 ** n)) / (Math.sqrt(o.s[i] / (1 - .999 ** n)) + 1e-8)); }]];
+    let runners = [];
+    const roll = p => { start = p; turn = 0; runners = RACE.map(([name, col, move]) => ({name, col, move, p, m: [0, 0], s: [0, 0], path: [p], loss: [land(...p)], end: ''})); end = false; due = 0; if (calm) while (!end) take(); wake(); };
     const take = () => {
-      const p = path[path.length - 1], d = slope(p), n = [p[0] - step * d[0], p[1] - step * d[1]]; path.push(n);
-      if (!(Math.hypot(...n) < 25)) end = 'off'; else if (Math.hypot(...d) < .05) end = 'found'; else if (path.length > LAST) { const q = path[path.length - 3]; end = (n[0] - p[0]) * (p[0] - q[0]) + (n[1] - p[1]) * (p[1] - q[1]) < 0 ? 'stuck' : 'slow'; }
+      turn++; for (const o of runners) { if (o.end) continue; o.p = o.move(o, slope(o.p)); o.path.push(o.p); o.loss.push(land(...o.p)); if (!(Math.hypot(...o.p) < 25)) o.end = 'off'; else if (o.loss[turn] < .02) o.end = 'found'; }
+      if (turn >= LAST || runners.every(o => o.end)) end = true;
     };
     const hill = () => {
-      if (!map) paint(); g.drawImage(map, 0, 0, W, H);
-      g.lineJoin = g.lineCap = 'round'; g.beginPath(); path.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](px(p[0]), py(p[1]))); g.strokeStyle = RED; g.lineWidth = 4; g.stroke();
-      g.fillStyle = '#fff'; for (const p of path) { g.beginPath(); g.arc(px(p[0]), py(p[1]), 2.6, 0, 7); g.fill(); }
-      const e = path[path.length - 1]; if (e) { g.beginPath(); g.arc(px(e[0]), py(e[1]), 11, 0, 7); g.fillStyle = RED; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
-      const n = path.length - 1;
-      say.textContent = end === 'found' ? `At the bottom in ${n} steps` : end === 'off' ? 'Steps too big. It flew off.' : end === 'stuck' ? 'Too big. It keeps bouncing.' : end === 'slow' ? 'Tiny steps. Still going.' : `Step ${n}`;
-      say.style.color = end === 'found' ? '#7ee0a0' : end ? '#ffb3ad' : '#fff';
+      if (!map) paint(); g.drawImage(map, 0, 0, W, H); g.lineJoin = g.lineCap = 'round';
+      for (const o of runners) { g.beginPath(); o.path.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](px(p[0]), py(p[1]))); g.strokeStyle = o.col; g.lineWidth = 3; g.stroke(); g.fillStyle = o.col; for (const p of o.path) { g.beginPath(); g.arc(px(p[0]), py(p[1]), 3, 0, 7); g.fill(); } }
+      g.beginPath(); g.arc(px(start[0]), py(start[1]), 5, 0, 7); g.fillStyle = '#fff'; g.fill();
+      for (const o of runners) { g.beginPath(); g.arc(px(o.p[0]), py(o.p[1]), 10, 0, 7); g.fillStyle = o.col; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
+      const home = runners.filter(o => o.end === 'found').sort((a, b) => a.path.length - b.path.length), first = home.filter(o => o.path.length === home[0].path.length);
+      say.textContent = first.length > 1 ? `A tie in ${first[0].path.length - 1} steps` : first.length ? `${first[0].name} wins in ${first[0].path.length - 1} steps` : end ? 'Nobody made it' : `Step ${turn}`;
+      say.style.color = first.length === 1 ? first[0].col : '#fff';
+      const [w, top, room] = chart('Loss', runners.map(o => [o.end === 'off' ? o.name + ' flew off' : o.name, o.col])), long = Math.max(60, turn), y = v => top + 3 + (1 - put((Math.log10(Math.max(v, 1e-9)) + 2) / 5, 0, 1)) * (room - 6);
+      for (const o of runners) { c2.beginPath(); o.loss.forEach((v, i) => c2[i ? 'lineTo' : 'moveTo'](i / long * w, y(v))); c2.strokeStyle = o.col; c2.lineWidth = 2.5; c2.lineJoin = 'round'; c2.stroke(); }
     };
 
     const draw = () => { if (W) (mode ? hill : split)(); };
-    const tick = t => { frame = 0; if (!mode || end || !live) return; if (t >= due) { take(); due = t + Math.max(28, 170 - path.length * 9); draw(); } wake(); };
+    const tick = t => { frame = 0; if (!mode || end || !live) return; if (t >= due) { take(); due = t + Math.max(34, 170 - turn * 8); draw(); } wake(); };
     const wake = () => { draw(); if (!frame && mode && !end && live) frame = requestAnimationFrame(tick); };
-    const size = () => { const r = Math.min(3, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; if (!W) return; cv.width = W * r; cv.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); S = Math.min(W, H) / 3.35; map = null; draw(); };
+    const size = () => { const r = Math.min(3, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; if (!W) return; cv.width = W * r; cv.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); strip.width = strip.clientWidth * r; strip.height = strip.clientHeight * r; c2.setTransform(r, 0, 0, r, 0, 0); S = Math.min(W, H) / 3.35; map = null; draw(); };
     const show = m => {
       mode = m; drag = -1; tabs.forEach((b, i) => b.setAttribute('aria-pressed', i === m));
-      if (m) { label.textContent = 'Step size'; slide.min = 1; slide.max = 18; slide.step = .5; slide.value = step * 1000; go.textContent = 'Random'; note.textContent = 'Tap anywhere to drop the ball. The dark parts are the dips.'; cv.style.cursor = 'crosshair'; roll(start); }
+      if (m) { label.textContent = 'Step size'; slide.min = 1; slide.max = 18; slide.step = .5; slide.value = step * 1000; go.textContent = 'Race again'; note.textContent = 'Tap anywhere to start a race. The dark parts are the dips.'; cv.style.cursor = 'crosshair'; roll(start); }
       else { label.textContent = 'How mixed up the dots are'; slide.min = 20; slide.max = 110; slide.step = 1; slide.value = spread * 100; go.textContent = 'New dots'; note.textContent = 'Drag any dot. The line moves to keep the gap as wide as it can.'; cv.style.cursor = 'grab'; draw(); }
     };
     tabs.forEach((b, i) => b.onclick = () => { moved = true; show(i); });
