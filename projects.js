@@ -162,4 +162,110 @@
   sl.oninput = () => { halt(); year(+sl.value); };
   go.onclick = () => { if (hop) return halt(); go.textContent = 'Pause'; year(+sl.value === 4 ? 0 : +sl.value + 1); hop = setInterval(() => { if (+sl.value === 4) return halt(); year(+sl.value + 1); }, 1300); };
   year(2);
+
+  // ---------- support vector machine: the line that splits two groups best, and gradient descent rolling downhill
+  {
+    const box = $('#svm'), cv = $('canvas', box), g = cv.getContext('2d'), tabs = $$('.pick button', box), slide = $('input', box), go = $('.ctl button', box), say = $('.say', box), label = $('label', box), note = $('figcaption', box);
+    const RED = '#ff5a4f', BLUE = '#4d8dff', LAMBDA = .01, N = 20, put = (v, a, b) => Math.max(a, Math.min(b, v));
+    let W = 0, H = 0, S = 1, mode = 0, drag = -1, frame = 0, live = false;
+
+    // the same loss as the project, lambda |w|^2 + the average of max(0, 1 - y (w.x - b)), minimised by Newton's method on a corner that is rounded less and less
+    const solve = pts => {
+      let v = [0, 0, 0]; const n = pts.length;
+      const cost = (q, m) => { let t = LAMBDA * (q[1] * q[1] + q[2] * q[2]); for (const p of pts) { const z = (1 - p.y * (q[1] * p.u + q[2] * p.v - q[0])) / m; t += m * (z > 30 ? z : Math.log1p(Math.exp(z))) / n; } return t; };
+      for (let m = .5; m > 5e-4; m *= .45) for (let k = 0; k < 12; k++) {
+        const G = [0, 2 * LAMBDA * v[1], 2 * LAMBDA * v[2]], A = [[1e-9, 0, 0], [0, 2 * LAMBDA, 0], [0, 0, 2 * LAMBDA]];
+        for (const p of pts) {
+          const z = put((1 - p.y * (v[1] * p.u + v[2] * p.v - v[0])) / m, -40, 40), s = 1 / (1 + Math.exp(-z)), d = [p.y, -p.y * p.u, -p.y * p.v], c = s * (1 - s) / m / n;
+          for (let i = 0; i < 3; i++) { G[i] += s * d[i] / n; for (let j = 0; j < 3; j++) A[i][j] += c * d[i] * d[j]; }
+        }
+        const M = A.map((r, i) => [...r, -G[i]]);
+        for (let i = 0; i < 3; i++) { let b = i; for (let r = i + 1; r < 3; r++) if (Math.abs(M[r][i]) > Math.abs(M[b][i])) b = r; [M[i], M[b]] = [M[b], M[i]]; for (let r = 0; r < 3; r++) if (r !== i) { const q = M[r][i] / M[i][i]; for (let c = i; c < 4; c++) M[r][c] -= q * M[i][c]; } }
+        const D = M.map((r, i) => r[3] / r[i]), slope = D[0] * G[0] + D[1] * G[1] + D[2] * G[2], was = cost(v, m); let a = 1, next = v;
+        for (; a > 1e-6; a /= 2) { next = v.map((x, i) => x + a * D[i]); if (cost(next, m) <= was + 1e-4 * a * slope) break; }
+        if (a <= 1e-6) break; v = next; if (-slope < 1e-12) break;
+      }
+      return v;
+    };
+
+    // ----- split the dots
+    let dots = [], spread = .5, line = [0, 0, 0], moved = false;
+    const deal = () => { dots = Array.from({length: 2 * N}, (_, i) => ({y: i < N ? 1 : -1, a: Math.random() * 2 - 1, b: Math.random() * 2 - 1})); };
+    const place = () => { for (const d of dots) { d.u = (d.y > 0 ? 0 : 1) + d.a * spread; d.v = (d.y > 0 ? 1 : 0) + d.b * spread; } };
+    const X = u => W / 2 + (u - .5) * S, Y = v => H / 2 - (v - .5) * S;
+    const split = () => {
+      place(); line = solve(dots); const [b, p, q] = line, len = Math.hypot(p, q) || 1e-9;
+      g.fillStyle = '#111'; g.fillRect(0, 0, W, H);
+      const far = 2 * (W + H), ang = -Math.atan2(q, p), at = c => [X(p * (b + c) / len / len), Y(q * (b + c) / len / len)];
+      const half = (c, dir, fill) => { const [x, y] = at(c); g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = fill; g.fillRect(dir > 0 ? 0 : -far, -far, far, 2 * far); g.restore(); };
+      half(0, 1, 'rgba(255,90,79,.16)'); half(0, -1, 'rgba(77,141,255,.18)'); half(1, 1, 'rgba(255,90,79,.16)'); half(-1, -1, 'rgba(77,141,255,.18)');
+      for (const c of [-1, 0, 1]) { const [x, y] = at(c); g.save(); g.translate(x, y); g.rotate(ang); g.strokeStyle = '#fff'; g.lineWidth = c ? 1.6 : 4; g.setLineDash(c ? [7, 7] : []); g.beginPath(); g.moveTo(0, -far); g.lineTo(0, far); g.stroke(); g.restore(); }
+      let wrong = 0; const r = W < 480 ? 7 : 9;
+      dots.forEach((d, i) => {
+        const bad = d.y * (p * d.u + q * d.v - b) < 0, x = X(d.u), y = Y(d.v); if (bad) wrong++;
+        g.beginPath(); g.arc(x, y, i === drag ? r * 1.5 : r, 0, 7); g.fillStyle = d.y > 0 ? RED : BLUE; g.fill(); g.lineWidth = bad || i === drag ? 3 : 1.5; g.strokeStyle = bad || i === drag ? '#fff' : '#111'; g.stroke();
+        if (bad) { g.beginPath(); g.moveTo(x - 3, y - 3); g.lineTo(x + 3, y + 3); g.moveTo(x + 3, y - 3); g.lineTo(x - 3, y + 3); g.lineWidth = 2; g.stroke(); }
+      });
+      say.textContent = wrong ? `${wrong} on the wrong side` : 'A clean split'; say.style.color = wrong ? '#ffb3ad' : '#7ee0a0';
+    };
+
+    // ----- roll downhill, on the landscape from the project
+    const land = (x, y) => (x * x + y - 11) ** 2 + (x + y * y - 6) ** 2, h = 1e-4, LAST = 200;
+    let start = [0, -3], path = [], step = .005, due = 0, end = '', map = null;
+    const slope = ([x, y]) => { const z = land(x, y); return [(land(x + h, y) - z) / h, (land(x, y + h) - z) / h]; };
+    const px = x => W / 2 + x * H / 10, py = y => H / 2 - y * H / 10;
+    const paint = () => {
+      const w = Math.round(W), t = Math.round(H), im = new ImageData(w, t), C = [[10, 20, 42], [30, 62, 110], [77, 141, 255], [214, 229, 255]];
+      for (let j = 0, k = 0; j < t; j++) for (let i = 0; i < w; i++, k += 4) {
+        const v = Math.min(1, Math.sqrt(land((i - w / 2) * 10 / t, (t / 2 - j) * 10 / t)) / 34), c = Math.floor(v * 16) / 16 * 2.999, n = Math.floor(c), f = c - n;
+        for (let q = 0; q < 3; q++) im.data[k + q] = C[n][q] + (C[n + 1][q] - C[n][q]) * f; im.data[k + 3] = 255;
+      }
+      map = document.createElement('canvas'); map.width = w; map.height = t; map.getContext('2d').putImageData(im, 0, 0);
+    };
+    const roll = p => { start = p; path = [p]; end = ''; due = 0; if (calm) while (!end) take(); wake(); };
+    const take = () => {
+      const p = path[path.length - 1], d = slope(p), n = [p[0] - step * d[0], p[1] - step * d[1]]; path.push(n);
+      if (!(Math.hypot(...n) < 25)) end = 'off'; else if (Math.hypot(...d) < .05) end = 'found'; else if (path.length > LAST) { const q = path[path.length - 3]; end = (n[0] - p[0]) * (p[0] - q[0]) + (n[1] - p[1]) * (p[1] - q[1]) < 0 ? 'stuck' : 'slow'; }
+    };
+    const hill = () => {
+      if (!map) paint(); g.drawImage(map, 0, 0, W, H);
+      g.lineJoin = g.lineCap = 'round'; g.beginPath(); path.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](px(p[0]), py(p[1]))); g.strokeStyle = RED; g.lineWidth = 4; g.stroke();
+      g.fillStyle = '#fff'; for (const p of path) { g.beginPath(); g.arc(px(p[0]), py(p[1]), 2.6, 0, 7); g.fill(); }
+      const e = path[path.length - 1]; if (e) { g.beginPath(); g.arc(px(e[0]), py(e[1]), 11, 0, 7); g.fillStyle = RED; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
+      const n = path.length - 1;
+      say.textContent = end === 'found' ? `At the bottom in ${n} steps` : end === 'off' ? 'Steps too big. It flew off.' : end === 'stuck' ? 'Too big. It keeps bouncing.' : end === 'slow' ? 'Tiny steps. Still going.' : `Step ${n}`;
+      say.style.color = end === 'found' ? '#7ee0a0' : end ? '#ffb3ad' : '#fff';
+    };
+
+    const draw = () => { if (W) (mode ? hill : split)(); };
+    const tick = t => { frame = 0; if (!mode || end || !live) return; if (t >= due) { take(); due = t + Math.max(28, 170 - path.length * 9); draw(); } wake(); };
+    const wake = () => { draw(); if (!frame && mode && !end && live) frame = requestAnimationFrame(tick); };
+    const size = () => { const r = Math.min(3, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; if (!W) return; cv.width = W * r; cv.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); S = Math.min(W, H) / 3.35; map = null; draw(); };
+    const show = m => {
+      mode = m; drag = -1; tabs.forEach((b, i) => b.setAttribute('aria-pressed', i === m));
+      if (m) { label.textContent = 'Step size'; slide.min = 1; slide.max = 18; slide.step = .5; slide.value = step * 1000; go.textContent = 'Random'; note.textContent = 'Tap anywhere to drop the ball. The dark parts are the dips.'; cv.style.cursor = 'crosshair'; roll(start); }
+      else { label.textContent = 'How mixed up the dots are'; slide.min = 20; slide.max = 110; slide.step = 1; slide.value = spread * 100; go.textContent = 'New dots'; note.textContent = 'Drag any dot. The line moves to keep the gap as wide as it can.'; cv.style.cursor = 'grab'; draw(); }
+    };
+    tabs.forEach((b, i) => b.onclick = () => { moved = true; show(i); });
+    slide.oninput = () => { moved = true; if (mode) { step = slide.value / 1000; roll(start); } else { spread = slide.value / 100; draw(); } };
+    go.onclick = () => { moved = true; if (mode) roll([(Math.random() * 2 - 1) * Math.min(5, W / H * 4.6), Math.random() * 9 - 4.5]); else { deal(); draw(); } };
+    const spot = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const near = ([x, y], reach) => { let best = -1, d = reach; dots.forEach((p, i) => { const q = Math.hypot(X(p.u) - x, Y(p.v) - y); if (q < d) { d = q; best = i; } }); return best; };
+    let lift = 0;
+    cv.addEventListener('touchstart', e => { if (!mode && near(spot(e.touches[0]), 28) >= 0) e.preventDefault(); }, {passive: false});
+    cv.onpointerdown = e => { const p = spot(e); if (mode) return; drag = near(p, e.pointerType === 'touch' ? 28 : 18); if (drag < 0) return; moved = true; lift = 0; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; draw(); };
+    cv.onpointermove = e => {
+      if (mode) return; const [x, y] = spot(e); if (drag < 0) { cv.style.cursor = near([x, y], 18) >= 0 ? 'grab' : 'default'; return; }
+      if (e.pointerType === 'touch') lift = Math.min(44, lift + 5);      // float above the finger so you can see it
+      const d = dots[drag], u = (put(x, 10, W - 10) - W / 2) / S + .5, v = (H / 2 - put(y - lift, 10, H - 10)) / S + .5;
+      d.a = (u - (d.y > 0 ? 0 : 1)) / spread; d.b = (v - (d.y > 0 ? 1 : 0)) / spread; draw();
+    };
+    cv.onpointerup = cv.onpointercancel = () => { if (drag >= 0) { drag = -1; cv.style.cursor = 'grab'; draw(); } };
+    cv.onclick = e => { if (!mode) return; moved = true; const [x, y] = spot(e); roll([(x - W / 2) * 10 / H, (H / 2 - y) * 10 / H]); };
+    deal(); show(0); new ResizeObserver(size).observe(cv);
+    // the first time you see it, the dots mix and separate once so it is clear what the slider does
+    let shown = false;
+    seen(cv, on => { live = on; if (!on) return; wake(); if (shown || moved || calm) return; shown = true; const t0 = performance.now();
+      const sway = t => { if (moved || mode) return; const k = put((t - t0) / 2600, 0, 1); spread = .5 + .32 * Math.sin(k * Math.PI) ** 2; slide.value = spread * 100; draw(); if (k < 1) requestAnimationFrame(sway); }; requestAnimationFrame(sway); });
+  }
 })();
