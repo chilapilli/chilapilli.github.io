@@ -1,4 +1,4 @@
-/* Eleven drawings and games that follow the cursor, and a matching game acted out by little people.
+/* Twelve drawings and games that follow the cursor, and a matching game acted out by little people.
    Drawing units: the height is always 460, the width varies. */
 (() => {
   const NS = "http://www.w3.org/2000/svg", H = 230;
@@ -357,7 +357,7 @@
       const levels = add("path", { "stroke-width": 1.4, opacity: 0.45 }), ink = add("path", { "stroke-width": 8 }), pen = add("path", { "stroke-width": 20 });
       const say = (t, anchor = "start") => { const e = add("text", { "text-anchor": anchor }); e.textContent = t; return e; };
       const high = say("high"), low = say("low"), hint = say("draw a tone here", "middle");
-      const rows = SETS.map(([name, words]) => ({ name: say(name), cells: words.map(([char, means, ...path]) => ({ path, back: add("rect", { stroke: "none", fill: "#fff" }), curve: add("path", { "stroke-width": 3 }), char: say(char, "middle"), means: say(means, "middle") })) }));
+      const rows = SETS.map(([name, words]) => ({ name: say(name), sound: say(""), cells: words.map(([char, means, ...path]) => ({ path, back: add("rect", { stroke: "none", fill: "#fff" }), curve: add("path", { "stroke-width": 3 }), char: say(char, "middle"), means: say(means, "middle") })) }));
       const at = (path, t) => { const k = clamp(t, 0, 1) * (path.length - 1), i = Math.min(path.length - 2, Math.floor(k)); return path[i] + (path[i + 1] - path[i]) * (k - i); };
       const TIMES = range(0, 1, 12), DEMO = [[2, 1, 4], [5, 1], [2, 5], [5, 5]];
       let trace = [], drawing = false, touched = false, time = 0, area, size;
@@ -401,8 +401,8 @@
       box.addEventListener("pointermove", () => { if (!drawing) return; const p = inside(), q = trace[trace.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 3) trace.push(p); wake(); });
       for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, () => { drawing = false; });
       return { home: () => [0, 0], draw(s, x, y, dt) {
-        const wide = s.half > 420, cell = wide ? Math.min(86, (2 * s.half - 270) * 0.55 / 6) : (2 * s.half - 24) / 6, side = wide ? 125 : 12;
-        const next = wide ? [-s.half + side + 48, s.half - side - 6 * cell - 45, -140, 140] : [-s.half + 58, s.half - 14, -205, -45];
+        const wide = s.half > 420, cell = wide ? Math.min(86, (2 * s.half - 270) * 0.55 / 6) : (2 * s.half - 106) / 6, side = wide ? 125 : 12;
+        const next = wide ? [-s.half + side + 48, s.half - side - 6 * cell - 45, -140, 140] : [-s.half + 58, s.half - 14, -208, 36];
         if (area && next.some((v, i) => v !== area[i])) { trace = []; time = 0; }
         area = next; size = s;
         const [l, rt, t, b] = area, Y = v => b - (v - 1) / 4 * (b - t);
@@ -418,15 +418,15 @@
         pen.setAttribute("d", trace.length ? dots([head]) : "M0 0"); hint.textContent = sound ? `${Math.round(hertz(level(head)))} Hz` : "draw a tone here";
         ink.setAttribute("opacity", trace.length > 1 ? 1 : 0); pen.setAttribute("opacity", trace.length ? 1 : 0);
         const put = (e, px, py, font, fill = "#fff") => { e.setAttribute("x", px); e.setAttribute("y", py); e.setAttribute("style", `font-size:${font}px;fill:${fill}`); };
-        put(high, l - 48, Y(5) + 6, 18); put(low, l - 48, Y(1) + 6, 18); put(hint, (l + rt) / 2, wide ? b + 42 : b + 28, 18);
+        put(high, l - 48, Y(5) + 6, 18); put(low, l - 48, Y(1) + 6, 18); put(hint, (l + rt) / 2, wide ? b + 42 : b + 24, 18);
         rows.forEach((row, n) => {
-          const left = wide ? s.half - side - 6 * cell : -s.half + side, top = wide ? -190 + n * 200 : 14 + n * 110, tall = wide ? 142 : 80, win = long && best(row.cells);
-          put(row.name, left, top, wide ? 22 : 18);
+          const left = wide ? s.half - side - 6 * cell : -s.half + side + 88, top = wide ? -190 + n * 200 : 68 + n * 80, tall = wide ? 142 : 78, win = long && best(row.cells);
+          const [lang, word] = SETS[n][0].split(" "); row.name.textContent = wide ? SETS[n][0] : lang; row.sound.textContent = wide ? "" : word; put(row.name, wide ? left : -s.half + side, wide ? top : top + 38, wide ? 22 : 16.5); put(row.sound, -s.half + side, top + 58, 16.5);
           row.cells.forEach((c, i) => {
-            const cx = left + (i + 0.5) * cell, on = c === win, fill = on ? "#111" : "#fff", w = cell * 0.27, mid = top + (wide ? 38 : 20), h = wide ? 7 : 4;
+            const cx = left + (i + 0.5) * cell, on = c === win, fill = on ? "#111" : "#fff", w = cell * 0.27, mid = top + (wide ? 38 : 21), h = wide ? 7 : 4;
             c.back.setAttribute("x", cx - cell / 2 + 2); c.back.setAttribute("y", top + (wide ? 12 : 6)); c.back.setAttribute("width", cell - 4); c.back.setAttribute("height", tall - 8); c.back.setAttribute("opacity", on ? 1 : 0);
             c.curve.setAttribute("d", line(c.path.map((v, k) => [cx - w + 2 * w * k / (c.path.length - 1), mid - (v - 3) * h]))); c.curve.setAttribute("stroke", fill);
-            put(c.char, cx, top + (wide ? 100 : 58), wide ? Math.min(42, cell * 0.55) : 28, fill); put(c.means, cx, top + (wide ? 129 : 75), wide ? Math.min(17, cell * 0.235) : 15.5, fill);
+            put(c.char, cx, top + (wide ? 100 : 53), wide ? Math.min(42, cell * 0.55) : 21, fill); put(c.means, cx, top + (wide ? 129 : 71), wide ? Math.min(17, cell * 0.235) : 14.5, fill);
           });
         });
         return demo || !!sound;
@@ -880,7 +880,7 @@
        Nobody playing? Then it plays itself. */
     football(add) {
       const cellsOurs = add("path", { fill: "#2f8a55", "fill-opacity": 0.5, stroke: "none" }), has = add("path", { fill: "#fff", "fill-opacity": 0.3, stroke: "none" }), cells = add("path", { "stroke-width": 1.2, opacity: 0.5 });
-      const pitch = add("path", { "stroke-width": 2.6 }), net = add("path", { "stroke-width": 5 }), aimLine = add("path", { "stroke-width": 3, "stroke-dasharray": "2 9" });
+      const DEEP = 66, REACH = 88, zone = add("path", { fill: "#3dff8b", stroke: "#3dff8b", "stroke-width": 2.6, "stroke-dasharray": "2 9" }), strike = add("text", { "text-anchor": "middle" }), pitch = add("path", { "stroke-width": 2.6 }), net = add("path", { "stroke-width": 7, stroke: "#3dff8b" }), aimLine = add("path", { "stroke-width": 3, "stroke-dasharray": "2 9" });
       const solid = add("path", { "stroke-width": 21 }), rings = add("path", { "stroke-width": 21 }), holes = add("path", { "stroke-width": 14, class: "hollow" }), glow = add("path", { "stroke-width": 5 }), secs = add("text", { "text-anchor": "middle" }), ball = add("circle", { r: 7.5, fill: "#ffd84d", stroke: "#111", "stroke-width": 3 });
       const OVER = "stroke:#111;stroke-width:10px;paint-order:stroke;", red = add("rect", { fill: "#ff2416", stroke: "none", opacity: 0 }), say = add("text", { "text-anchor": "middle", style: OVER + "font-size:34px" }), tally = add("text", { style: OVER + "font-size:24px" }), press = presses(ball);
       const TEAM = [[-0.95, 0], [-0.62, -0.7], [-0.68, -0.24], [-0.68, 0.26], [-0.6, 0.72], [-0.3, -0.42], [-0.38, 0.04], [-0.28, 0.5], [0.2, -0.66], [0.3, 0.08], [0.16, 0.7]], FEW = [0, 1, 4, 6, 8, 10], h = 205, r = random(3);
@@ -893,7 +893,7 @@
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
         if (half !== s.half) { half = s.half; w = Math.min(half - 18, 430); const team = half > 420 ? TEAM : FEW.map(i => TEAM[i]); n = team.length; base = [...team, ...team.map(([a, c]) => [-a, -c * 0.9])]; press.length = 0; word = ""; kick(); }
         const size = half > 420 ? 1 : 0.72, mouth = 42, g = [s.gx, s.gy], playing = active || hands > 0; hands -= dt; if (playing && !was && !b.dead) { kick(); word = ""; } was = playing;
-        const target = q => q[0] > w - 24 && Math.abs(q[1]) < mouth + 14 ? [[w + 6, clamp(q[1], -mouth + 5, mouth - 5)], true] : [[clamp(q[0], 10 - w, w - 10), clamp(q[1], 10 - h, h - 10)], false];
+        const target = q => q[0] > w - DEEP && Math.abs(q[1]) < REACH ? [[w + 6, clamp(q[1], -mouth + 5, mouth - 5)], true] : [[clamp(q[0], 10 - w, w - 10), clamp(q[1], 10 - h, h - 10)], false];
         while (press.length) { const q = press.shift(); hands = 9; if (!hold && b.who !== undefined) send(...target(q)); }
         if (dt && (!still.matches || hands > 0)) {
           time += dt;
@@ -942,15 +942,101 @@
         aimLine.setAttribute("d", live ? line([b.at, aim]) : "M0 0"); aimLine.setAttribute("opacity", live ? 1 : 0);
         solid.setAttribute("d", dots(men.slice(0, n))); rings.setAttribute("d", dots(men.slice(n))); holes.setAttribute("d", dots(men.slice(n)));
         pitch.setAttribute("d", `M${-w} ${-h}H${w}V${h}H${-w}ZM0 ${-h}V${h}M-52 0a52 52 0 1 0 104 0a52 52 0 1 0 -104 0M${-w} -105h${w * 0.27}v210h${-w * 0.27}M${w} -105h${-w * 0.27}v210h${w * 0.27}`);
-        net.setAttribute("d", `M${w} ${-mouth}h13v${2 * mouth}h-13`); net.setAttribute("stroke", live && shot ? "#ffd84d" : "#fff");
+        net.setAttribute("d", `M${w} ${-mouth}h13v${2 * mouth}h-13`); net.setAttribute("stroke-width", live && shot ? 11 : 7);
+        zone.setAttribute("d", `M${w} ${-REACH}h${-DEEP}v${2 * REACH}h${DEEP}`); zone.setAttribute("fill-opacity", live && shot ? 0.65 : 0.3); strike.textContent = "shoot"; strike.setAttribute("transform", `translate(${w - DEEP + 28} 0) rotate(-90)`); strike.setAttribute("style", "font-size:22px;fill:#fff");
         const own = b.who !== undefined ? men[b.who] : [0, 999]; const f = b.who === undefined || hold || !playing ? 0 : clamp(b.clock / b.most, 0, 1), hue = b.clock < 1.2 ? "#ff5b4a" : "#ffd84d";
         glow.setAttribute("stroke", f ? hue : "#ffd84d"); glow.setAttribute("opacity", b.who === undefined ? 0 : 1); glow.setAttribute("d", line(range(0, f || 1, 40).map(u => [own[0] + 19 * Math.sin(2 * Math.PI * u), own[1] - 19 * Math.cos(2 * Math.PI * u)])));
         secs.textContent = f ? `${Math.max(0, b.clock).toFixed(1)}s` : ""; secs.setAttribute("x", clamp(own[0], 26 - w, w - 26)); secs.setAttribute("y", own[1] + (own[1] < -h + 62 ? 46 : -28)); secs.setAttribute("style", OVER + `font-size:${size < 1 ? 21 : 25}px;fill:${hue}`); ball.setAttribute("cx", b.at[0]); ball.setAttribute("cy", b.at[1]);
         const lift = b.to && !b.dead ? Math.sin(Math.PI * b.t) : 0; ball.setAttribute("r", 7.5 + 4 * lift);
-        say.textContent = word || (active && !goals && !passes && b.who !== undefined ? "click a green zone to pass" : ""); say.setAttribute("y", word ? 12 : -h + 40); say.setAttribute("style", OVER + `font-size:${(word ? word.length < 9 && bad ? 56 : 38 : 24) * (size < 1 ? 0.75 : 1)}px;fill:${word && bad ? "#ff4b3e" : "#fff"}`);
+        say.textContent = word || (active && !goals && !passes && b.who !== undefined ? "pass to a green zone, or shoot" : ""); say.setAttribute("y", word ? 12 : -h + 40); say.setAttribute("style", OVER + `font-size:${(word ? word.length < 9 && bad ? 56 : 38 : 24) * (size < 1 ? 0.75 : 1)}px;fill:${word && bad ? "#ff4b3e" : "#fff"}`);
         for (const [k, v] of Object.entries({ x: -half, y: -H, width: 2 * half, height: 2 * H, opacity: word && bad && playing && hold ? still.matches ? 0.25 : 0.12 + 0.4 * Math.max(0, Math.sin((1.5 - hold) * 4 * Math.PI)) : 0 })) red.setAttribute(k, v);      // two flashes a second, slow enough to be safe
         tally.textContent = goals ? `Goals ${goals}` : ""; tally.setAttribute("x", 12 - w); tally.setAttribute("y", h - 12);
         return !still.matches || hands > 0;
+      } };
+    },
+    /* A small convolutional network that guesses what has been drawn. It learned from made-up doodles, see doodles/train.py.
+       The drawing is shrunk to 24 by 24 dots, then: 8 filters, halve, 16 filters, halve, and one weighted vote per answer. */
+    doodle(add, box, wake) {
+      const NET = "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", SCALE = [0.0084196, 0.0041559, 0.0097896, 0.0032444, 0.0059837, 0.003475], N = 24;
+      const SAYS = [
+        ["Smiley face", "Hasn’t opened the problem sheet yet.", "Must be the weekend.", "Somebody’s had a kebab."], ["Sad face", "It’s just landed in Luton.", "Problem sheet due at noon.", "The kebab shop was shut."],
+        ["Neutral face", "British for “having a great time”.", "“Not bad.” High praise.", "Nine o’clock lecture face."], ["Shocked face", "Just seen the rent in London.", "Just found out the exam is today.", "Somebody divided by zero."],
+        ["Cat", "My dogs won’t like this.", "It’s already ignoring you."], ["Kebab", "Finally, some real art.", "Extra garlic sauce, please.", "Full marks. No further questions."],
+        ["Wiener sausage", "Also a real thing in probability. Look it up.", "The network is very sure, and a bit hungry.", "It’s a sausage. Let’s all move on."], ["House", "£2,400 a month, bills not included.", "Zone 5. The living room is a bedroom.", "Nobody my age can afford this."],
+        ["Heart", "Aww. It likes you too.", "Gale and Shapley would be proud."], ["Potato", "Or a circle, if you’re being kind.", "Needs a face. Or some butter."],
+        ["Stickman", "Has skipped leg day.", "Me, walking out of an exam."], ["Scribble", "That’s my handwriting in lectures.", "Tate Modern will be in touch.", "My fluids notes, page 12."], ["No idea", "It’s only a small network. Be nice.", "Even I can’t tell."]
+      ], SHORT = ["happy", "sad", "neutral", "shocked", "cat", "kebab", "sausage", "house", "heart", "potato", "stickman", "scribble"], K = SHORT.length;
+      const bytes = Uint8Array.from(atob(NET), c => c.charCodeAt(0)), whole = new Int8Array(bytes.buffer); let from = 0;
+      const [W1, B1, W2, B2, W3, B3] = [200, 8, 1152, 16, 256 * K, K].map((n, i) => { const w = Float32Array.from(whole.subarray(from, from + n), v => v * SCALE[i]); from += n; return w; });
+      const shrink = strokes => {
+        const all = strokes.flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = (N - 4) / Math.max(x1 - x0, y1 - y0, 1e-6), out = new Float32Array(N * N);
+        for (const s of strokes) {
+          const q = s.map(p => [(p[0] - (x0 + x1) / 2) * k + N / 2 - 0.5, (p[1] - (y0 + y1) / 2) * k + N / 2 - 0.5]);
+          for (let i = 0; i < Math.max(1, q.length - 1); i++) {
+            const a = q[i], b = q[i + 1] || a, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.max(dx * dx + dy * dy, 1e-9);
+            for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - 1)); y <= Math.min(N - 1, Math.ceil(Math.max(a[1], b[1]) + 1)); y++) for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0]) - 1)); x <= Math.min(N - 1, Math.ceil(Math.max(a[0], b[0]) + 1)); x++) {
+              const t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l, 0, 1); out[y * N + x] = Math.max(out[y * N + x], clamp(1.35 - Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy), 0, 1));
+            }
+          }
+        }
+        return out;
+      };
+      const conv = (a, n, c, k, W, B) => { const m = n - k + 1, d = B.length, out = new Float32Array(m * m * d); for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) for (let f = 0; f < d; f++) { let v = B[f]; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) for (let h = 0; h < c; h++) v += a[((y + i) * n + x + j) * c + h] * W[((i * k + j) * c + h) * d + f]; out[(y * m + x) * d + f] = Math.max(0, v); } return out; };
+      const halve = (a, n, c) => { const m = n / 2, out = new Float32Array(m * m * c); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let h = 0; h < c; h++) { const at = ((y >> 1) * m + (x >> 1)) * c + h; out[at] = Math.max(out[at], a[(y * n + x) * c + h]); } return out; };
+      const think = image => {
+        const seen = conv(image, N, 1, 5, W1, B1), last = halve(conv(halve(seen, 20, 8), 10, 8, 3, W2, B2), 8, 16), votes = Array.from(B3, (b, k) => { let v = b; for (let i = 0; i < 256; i++) v += last[i] * W3[i * K + k]; return v; });
+        const top = Math.max(...votes), e = votes.map(v => Math.exp(v - top)), sum = e.reduce((a, b) => a + b); return { seen, odds: e.map(v => v / sum) };
+      };
+      box.guess = strokes => think(shrink(strokes)).odds;
+
+      const pad = add("rect", { "stroke-width": 2.6 }), hint = add("text", { "text-anchor": "middle" }), ink = add("path", { "stroke-width": 9 }), verdict = add("text"), jokes = [add("text"), add("text")], label = add("text"); hint.textContent = "draw something here"; label.textContent = "What it’s looking at";
+      const bars = [0, 1, 2].map(() => ({ name: add("text"), back: add("rect", { fill: "#fff", "fill-opacity": 0.2, stroke: "none" }), bar: add("rect", { fill: "#3dff8b", stroke: "none" }), odds: add("text") }));
+      const tiles = add("path", { fill: "#fff", "fill-opacity": 0.1, stroke: "none" }), glow = [0.3, 0.6, 1].map(o => add("path", { fill: "#3dff8b", "fill-opacity": o, stroke: "none" }));
+      const O = (x, y, a, b, f = 0, t = 1) => range(f, t, 30).map(u => [x + a * Math.cos(2 * Math.PI * u), y + b * Math.sin(2 * Math.PI * u)]), path = (...p) => p.slice(1).flatMap((q, i) => range(0, 1, 10).map(u => [p[i][0] + (q[0] - p[i][0]) * u, p[i][1] + (q[1] - p[i][1]) * u]));
+      const DEMO = [
+        [O(0, 0, 100, 100), path([-34, -45], [-34, -15]), path([34, -45], [34, -15]), O(0, 14, 52, 44, 0.5, 0)],
+        [path([-85, -95], [85, -95], [42, 90], [-42, 90], [-85, -95]), path([0, -95], [0, -135]), path([0, 90], [0, 135]), path([-66, -40], [66, -46]), path([-54, 18], [54, 12])],
+        [O(0, 0, 100, 100), path([-34, -40], [-34, -15]), path([34, -40], [34, -15]), O(0, 70, 48, 40, 0.5, 1)]
+      ];
+      let strokes = [], drawing = false, touched = false, time = 0, area, size, stale = true, wait = 0, seen = null, odds = null, who = -1, line_ = "", turn = 0, before = -1;
+      box.addEventListener("pointerdown", e => {
+        const svg = e.target.closest("svg"); if (!svg || e.button || !area) return;
+        if (size.gx < area[0] || size.gx > area[1] || size.gy < area[2] || size.gy > area[3]) return;
+        svg.setPointerCapture(e.pointerId); if (!touched) { touched = true; strokes = []; odds = seen = null; who = -1; } drawing = true; strokes.push([spot()]); stale = true; wake();
+      });
+      const spot = () => [clamp(size.gx, area[0] + 6, area[1] - 6), clamp(size.gy, area[2] + 6, area[3] - 6)];
+      box.addEventListener("pointermove", () => { if (!drawing) return; const p = spot(), s = strokes[strokes.length - 1], q = s[s.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 4) { s.push(p); stale = true; } wake(); });
+      for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, () => { drawing = false; stale = true; wake(); });
+      box.querySelector("button").addEventListener("click", () => { touched = true; strokes = []; odds = seen = null; who = -1; wake(); });
+      return { home: () => [0, 0], draw(s, x, y, dt) {
+        const wide = s.half > 420, next = wide ? [-s.half + 125, -s.half + 125 + Math.min(560, s.half * 0.8), -205, 205] : [-s.half + 12, s.half - 12, -218, 84];
+        if (area && next.some((v, i) => v !== area[i])) { strokes = []; odds = seen = null; who = -1; }
+        area = next; size = s; const [l, r, t, b] = area, L = wide ? r + 50 : l, R = wide ? s.half - 125 : r;
+        if (!touched) {      // until someone draws, it draws for itself
+          time += dt; const n = Math.floor(time / 4.5) % DEMO.length, all = DEMO[n], total = all.reduce((a, p) => a + p.length, 0); let left = still.matches ? total : Math.ceil(total * clamp((time % 4.5) / 1.9, 0.02, 1)); if (n !== before) { before = n; who = -1; odds = seen = null; }
+          const k = wide ? 1.2 : 0.95; strokes = all.map(p => { const q = p.slice(0, Math.max(0, left)); left -= p.length; return q.map(v => [(l + r) / 2 + v[0] * k, (t + b) / 2 + v[1] * k]); }).filter(q => q.length); stale = true;
+        }
+        const put = (e, text, px, py, font, fill = "#fff") => { e.textContent = text; e.setAttribute("x", px); e.setAttribute("y", py); e.setAttribute("style", `font-size:${font}px;fill:${fill}`); }, rect = (e, a, c, w, h) => { e.setAttribute("x", a); e.setAttribute("y", c); e.setAttribute("width", Math.max(0, w)); e.setAttribute("height", h); };
+        wait -= dt; const big = strokes.length && (all => Math.max(...all.map(p => p[0])) - Math.min(...all.map(p => p[0])) + Math.max(...all.map(p => p[1])) - Math.min(...all.map(p => p[1])))(strokes.flat()) > 40;
+        if (stale && big && (wait <= 0 || !dt)) {
+          stale = false; wait = 0.09; ({ seen, odds } = think(shrink(strokes))); const top = odds.indexOf(Math.max(...odds)), now = odds[top] < 0.45 ? K : top;
+          if (now !== who) { who = now; const list = SAYS[who]; line_ = list[1 + turn++ % (list.length - 1)]; }
+        }
+        rect(pad, l, t, r - l, b - t); put(hint, strokes.length ? "" : "draw something here", (l + r) / 2, (t + b) / 2 + 8, 22);
+        ink.setAttribute("d", strokes.length ? strokes.map(p => p.length > 1 ? line(p) : dots(p)).join("") : "M0 0"); ink.setAttribute("opacity", strokes.length ? 1 : 0);
+        const sure = odds ? Math.round(100 * Math.max(...odds)) : 0, room = wide ? Math.floor((R - L) / 11.4) : 60;
+        put(verdict, !odds ? "" : who === K ? SAYS[K][0] : `${SAYS[who][0]}, ${sure}%`, L, wide ? -166 : 116, wide ? Math.min(46, (R - L) / 11) : 28, "#3dff8b");
+        const words = odds ? line_.split(" ") : [], rows = ["", ""]; for (const w of words) { const n = !rows[1] && (rows[0] + w).length < room ? 0 : 1; rows[n] += (rows[n] ? " " : "") + w; }
+        jokes.forEach((e, i) => put(e, rows[i], L, wide ? -128 + 28 * i : 141, wide ? 23 : 19));
+        const order = odds ? odds.map((_, i) => i).sort((a, c) => odds[c] - odds[a]) : [0, 1, 5], tab = wide ? 105 : 74, W = wide ? Math.min(300, R - L - tab - 60) : 88;
+        bars.forEach((e, i) => { const y0 = wide ? -52 + 32 * i : 172 + 22 * i, v = odds ? odds[order[i]] : 0; put(e.name, SHORT[order[i]], L, y0, wide ? 20 : 16); rect(e.back, L + tab, y0 - (wide ? 14 : 11), W, wide ? 14 : 11); rect(e.bar, L + tab, y0 - (wide ? 14 : 11), W * v, wide ? 14 : 11); put(e.odds, odds ? `${Math.round(100 * v)}%` : "", L + tab + W + 8, y0, wide ? 20 : 16); });
+        const tile = wide ? 62 : 34, gap = tile + (wide ? 8 : 4), X = wide ? L : r - 4 * gap + 4, Y = wide ? 68 : 156, one = tile / 20, paint = ["", "", ""]; put(label, wide ? "What it’s looking at" : "", L, 54, 18);
+        let base = ""; for (let f = 0; f < 8; f++) {
+          const ox = X + (f % 4) * gap, oy = Y + (f >> 2) * gap; base += `M${ox} ${oy}h${tile}v${tile}h${-tile}Z`; if (!seen) continue; let top = 0; for (let i = f; i < 3200; i += 8) top = Math.max(top, seen[i]); if (top < 0.05) continue;
+          for (let i = 0; i < 400; i++) { const v = seen[i * 8 + f] / top; if (v > 0.15) paint[v > 0.7 ? 2 : v > 0.4 ? 1 : 0] += `M${(ox + (i % 20) * one).toFixed(1)} ${(oy + Math.floor(i / 20) * one).toFixed(1)}h${one.toFixed(2)}v${one.toFixed(2)}h${-one.toFixed(2)}Z`; }
+        }
+        tiles.setAttribute("d", base); glow.forEach((e, i) => e.setAttribute("d", paint[i] || "M0 0"));
+        return !touched && !still.matches || stale && big;
       } };
     },
 
@@ -969,9 +1055,9 @@
       svg.addEventListener("pointermove", e => { if (held) hold(e); });
       svg.addEventListener("pointerup", e => { if (!held) return; hold(e); if (mode === "play") press.push(aim()); held = null; });
       svg.addEventListener("pointercancel", () => { held = null; });
-      const wedge = (i, a, b) => { const p = (r, t) => `${(r * MM * Math.sin(t)).toFixed(1)} ${(-r * MM * Math.cos(t)).toFixed(1)}`, l = (i - 0.5) * Math.PI / 10, h = (i + 0.5) * Math.PI / 10; return `M${p(a, l)}L${p(b, l)}A${b * MM} ${b * MM} 0 0 1 ${p(b, h)}L${p(a, h)}A${a * MM} ${a * MM} 0 0 0 ${p(a, l)}Z`; };
+      const WIDER = 0.75, wedge = (i, a, b, o = 0.5) => { const p = (r, t) => `${(r * MM * Math.sin(t)).toFixed(1)} ${(-r * MM * Math.cos(t)).toFixed(1)}`, l = (i - o) * Math.PI / 10, h = (i + o) * Math.PI / 10; return `M${p(a, l)}L${p(b, l)}A${b * MM} ${b * MM} 0 0 1 ${p(b, h)}L${p(a, h)}A${a * MM} ${a * MM} 0 0 0 ${p(a, l)}Z`; };
       const paint = (fill, odd, bands) => on("path", { fill, stroke: "none", d: ORDER.map((_, i) => i % 2 === odd ? bands.map(b => wedge(i, ...b)).join("") : "").join("") });
-      paint("#efe6d2", 1, [[15.9, 99], [107, 162]]); paint("#262626", 0, [[15.9, 99], [107, 162]]); const lit = on("path", { fill: "#ffd84d", stroke: "none" }); paint("#c8372d", 0, [[99, 107], [162, 170]]); paint("#2f8a55", 1, [[99, 107], [162, 170]]);
+      paint("#efe6d2", 1, [[15.9, 99], [107, 162]]); paint("#262626", 0, [[15.9, 99], [107, 162]]); const lit = on("path", { fill: "#3dff8b", stroke: "none" }); paint("#c8372d", 0, [[99, 107], [162, 170]]); paint("#2f8a55", 1, [[99, 107], [162, 170]]);
       on("circle", { r: 15.9 * MM, fill: "#2f8a55", stroke: "none" }); on("circle", { r: 6.35 * MM, fill: "#c8372d", stroke: "none" });
       for (const r of [6.35, 15.9, 99, 107, 162, 170]) on("circle", { r: r * MM, "stroke-width": 1.2, opacity: 0.8 });
       const digits = ORDER.map((n, i) => { const t = i * Math.PI / 10, e = on("text", { "text-anchor": "middle", style: "font-size:17px" }); e.textContent = n; return { e, x: 204 * Math.sin(t), y: -204 * Math.cos(t) }; });
@@ -979,14 +1065,15 @@
       const dart = into => { const g = add("g", { opacity: 0 }), put = (d, stroke, width, fill = "none") => g.append(add("path", { d, stroke, "stroke-width": width, fill })); into?.append(g); put("M0 0L5 13", "#ddd", 2.4); put("M5 13L14 37", "#111", 9); put("M5 13L14 37", "#c9a23a", 5.5); put("M14 37L19 50", "#eee", 2.6); put("M17 45L10 62L22 58L34 54L24 42Z", "#111", 2, "#ff7a45"); return g; };
       const fresh = dart(board), flying = dart(), ring = add("circle", { "stroke-width": 3.4, stroke: "#ffd84d" }), cross = add("path", { "stroke-width": 3, stroke: "#ffd84d" }), shout = add("text", { "text-anchor": "middle" });
       const heap = add("path"), bell = add("path", { "stroke-width": 3 }), base = add("path", { "stroke-width": 1.6 }), fuse = add("path", { "stroke-width": 8, stroke: "#ffd84d" });
-      const words = ["left", "middle", "right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; }), task = add("text"), lives = add("text", { "text-anchor": "end" }), tally = add("text"), how = add("text", { "text-anchor": "middle" }), thumbs = matchMedia("(pointer: coarse)");
+      const words = ["left", "bullseye", "right"].map((t, i) => { const e = add("text", { "text-anchor": ["start", "middle", "end"][i] }); e.textContent = t; return e; }), task = add("text"), lives = add("text", { "text-anchor": "end" }), tally = add("text"), how = add("text", { "text-anchor": "middle" }), about = add("text", { "text-anchor": "middle" }), thumbs = matchMedia("(pointer: coarse)");
       let grow = 0;      // on a phone the board fills the box during a round, and makes room for the columns afterwards
       const r = random(Date.now() | 0), grid = range(-EDGE - 0.5, EDGE + 0.5, 132), expect = grid.map(() => 0);
       let mode = "ready", goal = 0, hits = 0, points = 0, hearts = 3, left = 0, best = 0, spin = 0, clock = 0, slide = 0, shot = null, darts = [], pile = [], flash = 0, cry = [0, 0, "", "#fff"], shake = 0, pause = 0;
       const count = (x, sd) => grid.forEach((b, i) => { expect[i] += BIN / sd / Math.sqrt(2 * Math.PI) * Math.exp(-(((b * BIN - x) / sd) ** 2) / 2); });
       const land = (x, from, sd, fall) => { pile.push({ bin: clamp(Math.round(x / BIN), -EDGE, EDGE), fall }); count(from, sd); };
       for (let i = 0; i < 80; i++) land(normal(r) * 26, 0, 26, 0);
-      const worth = ([x, y]) => { const d = Math.hypot(x, y) / MM, n = ORDER[Math.round((Math.atan2(x, -y) / (2 * Math.PI) + 1) * 20) % 20]; return d < 6.35 ? [50, "BULLSEYE!", 0] : d < 15.9 ? [25, "outer bull", 0] : d > 170 ? [0, "off the board", -1] : d > 162 ? [2 * n, `double ${n}!`, n] : d > 99 && d < 107 ? [3 * n, `TRIPLE ${n}!`, n] : [n, `${n}`, n]; };
+      const worth = ([x, y]) => { const d = Math.hypot(x, y) / MM, turn = (Math.atan2(x, -y) / (2 * Math.PI) + 1) * 20, off = Math.abs((turn - goal + 50) % 20 - 10), n = mode === "play" && off <= WIDER ? ORDER[goal] : ORDER[Math.round(turn) % 20];      // the target is a bit wider than its real slice
+        return d < 6.35 ? [50, "BULLSEYE!", 0] : d < 15.9 ? [25, "outer bull", 0] : d > 170 ? [0, "off the board", -1] : d > 162 ? [2 * n, `double ${n}!`, n] : d > 99 && d < 107 ? [3 * n, `TRIPLE ${n}!`, n] : [n, `${n}`, n]; };
       const limit = () => Math.max(2.6, 7 - 0.35 * hits), next = () => { let n; do n = Math.floor(r() * 20); while (n === goal); goal = n; left = limit(); };
       const lose = text => { hearts--; cry = [cry[0], cry[1], text, "#ff8a7d"]; flash = 1.2; if (hearts <= 0) { mode = "over"; best = Math.max(best, points); pause = 0.8; } else next(); };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
@@ -1010,21 +1097,22 @@
         } else if (on_ && !calm) { left -= dt; if (left <= 0) { cry = [cx, cy]; lose("too slow!"); } }
         shake = Math.max(0, shake - dt * 5); flash = Math.max(0, flash - dt);
         board.setAttribute("transform", `translate(${cx + 5 * shake * Math.sin(clock * 70)} ${cy - 3 * shake}) scale(${k}) rotate(${spin * 57.2958})`);
-        lit.setAttribute("d", mode === "play" ? wedge(goal, 15.9, 162) : "M0 0"); lit.setAttribute("opacity", 0.8 + 0.2 * Math.sin(clock * 9));
-        digits.forEach((d, i) => { const big = mode === "play" && i === goal; d.e.setAttribute("transform", `translate(${d.x} ${d.y}) rotate(${-spin * 57.2958}) translate(0 ${big ? 8 : 6})`); d.e.setAttribute("style", `font-size:${big ? 27 : 17}px;fill:${big ? "#ffd84d" : "#fff"}`); });
+        lit.setAttribute("d", mode === "play" ? wedge(goal, 15.9, 162, WIDER) : "M0 0"); lit.setAttribute("opacity", 0.8 + 0.2 * Math.sin(clock * 9));
+        digits.forEach((d, i) => { const big = mode === "play" && i === goal; d.e.setAttribute("transform", `translate(${d.x} ${d.y}) rotate(${-spin * 57.2958}) translate(0 ${big ? 8 : 6})`); d.e.setAttribute("style", `font-size:${big ? 27 : 17}px;fill:${big ? "#3dff8b" : "#fff"}`); });
         const old = dots(darts.slice(0, -1)) || "M0 0"; for (const e of [stuck, pricks]) { e.setAttribute("d", old); e.setAttribute("opacity", darts.length > 1 ? 1 : 0); }
         const last = darts[darts.length - 1]; fresh.setAttribute("opacity", last ? 1 : 0); if (last) fresh.setAttribute("transform", `translate(${last[0]} ${last[1]}) rotate(${-spin * 57.2958 + 9 * shake * Math.sin(clock * 60)}) scale(1.15)`); flying.setAttribute("opacity", shot ? 1 : 0);
         const a = sight(held ? aim() : [s.gx, s.gy]), aiming = active && !shot; for (const e of [ring, cross]) e.setAttribute("opacity", aiming ? 1 : 0); ring.setAttribute("cx", a[0]); ring.setAttribute("cy", a[1]); ring.setAttribute("r", size * k); cross.setAttribute("d", `M${a[0] - 6} ${a[1]}h12M${a[0]} ${a[1] - 6}v12`);
         shout.textContent = flash ? cry[2] : ""; shout.setAttribute("x", cry[0]); shout.setAttribute("y", clamp(cry[1] - 20 - 26 * (1.2 - flash), -190, 200)); shout.setAttribute("style", OVER + `font-size:${wide ? 34 : 23}px;fill:${cry[3]}`);
         const piles = {}; let falling = false, tall = 9; for (const d of pile) tall = Math.max(tall, d.n = piles[d.bin] = (piles[d.bin] || 0) + 1);
-        const row = (wide ? 235 : 100) / Math.max(tall, ...expect); heap.setAttribute("stroke-width", Math.min(col * 0.82, row * 0.9)); heap.setAttribute("opacity", pile.length ? 1 - big_ : 0); for (const e of [bell, base, ...words]) e.setAttribute("opacity", 1 - big_);
+        const row = (wide ? 235 : 96) / Math.max(tall, ...expect); heap.setAttribute("stroke-width", Math.min(col * 0.82, row * 0.9)); heap.setAttribute("opacity", pile.length ? 1 - big_ : 0); for (const e of [bell, base, ...words]) e.setAttribute("opacity", 1 - big_);
         heap.setAttribute("d", dots(pile.map(d => { const end = floor - (d.n - 0.45) * row, top = wide ? -60 : 70; d.fall = Math.max(0, d.fall - dt * 2.6); if (d.fall) falling = true; return [hx + d.bin * col, end + (Math.min(top, end) - end) * (1 - (1 - d.fall) ** 2)]; })) || "M0 0");
         bell.setAttribute("d", line(grid.map((b, i) => [hx + b * col, floor - (expect[i] + 0.2) * row]))); base.setAttribute("d", line([[hx - (EDGE + 0.5) * col, floor], [hx + (EDGE + 0.5) * col, floor]]));
         words.forEach((e, i) => { e.setAttribute("x", hx + (i - 1) * (EDGE + 0.5) * col); e.setAttribute("y", floor + (wide ? 30 : 24)); e.setAttribute("style", `font-size:${wide ? 21 : 18}px`); });
         const L = wide ? hx - (EDGE + 0.5) * col : 14 - s.half, R = wide ? hx + (EDGE + 0.5) * col : s.half - 14, T = wide ? -176 : -198, say = (e, t, x, y, size) => { e.textContent = t; e.setAttribute("x", x); e.setAttribute("y", y); e.setAttribute("style", OVER + `font-size:${size}px`); };
         say(task, mode === "play" ? `Hit ${ORDER[goal]}` : mode === "over" ? `${points} points` : thumbs.matches ? "Tap to start" : "Click to start", L, T, wide ? 38 : 24); say(lives, mode === "play" ? LEFT.repeat(hearts) + GONE.repeat(3 - hearts) : "", R, T, wide ? 32 : 24);
         say(tally, mode === "play" ? `${points}` + (wide ? " points" : "") : mode === "over" ? wide ? `best ${best}. ${thumbs.matches ? "Tap" : "Click"} to play again` : `best ${best}` : "", L, T + (wide ? 34 : 24), wide ? 22 : 18);
-        say(how, thumbs.matches && mode === "ready" ? "Hold to aim, let go to throw" : "", wide ? hx : cx, wide ? T + 34 : 50, wide ? 22 : 20);
+        say(how, thumbs.matches && mode === "ready" ? "Hold to aim, let go to throw" : "", wide ? hx : cx, wide ? T + 34 : 46, wide ? 22 : 20);
+        say(about, "Each dot shows how far left or right a dart landed", hx, wide ? -86 : 74, wide ? Math.min(20, (R - L) / 25) : 17); about.setAttribute("opacity", 1 - big_);
         const f = clamp(left / limit(), 0, 1); fuse.setAttribute("opacity", mode === "play" && !calm ? 1 : 0); fuse.setAttribute("stroke", f < 0.35 ? "#ff5b4a" : "#ffd84d"); fuse.setAttribute("d", wide ? `M${L} ${T + 54}h${Math.max(0.1, f * (R - L))}` : `M${L} ${38 + 183 * big_}h${Math.max(0.1, f * (R - L))}`);
         return !calm && (active || mode === "play" || falling || !!shot || flash > 0 || grow > 0 || pause > 0 || Math.abs(spin) > 0.01) || falling && calm;
       } };
@@ -1506,6 +1594,8 @@
   }
 
   const stage = document.querySelector(".stage"), slides = [...stage.querySelectorAll(".graphic")];
+  let tapped = 0;      // two quick taps on a drawing must not zoom the page on a phone
+  stage.addEventListener("touchend", e => { if (!e.target.closest(".graphic svg") || e.target.closest("button")) return; if (e.timeStamp - tapped < 400 && e.cancelable) e.preventDefault(); tapped = e.timeStamp; }, { passive: false });
   const count = stage.querySelector(".count");
   let at = 0;
   const go = step => { slides[at].hidden = true; at = (at + step + slides.length) % slides.length; slides[at].hidden = false; count.textContent = `${at + 1}/${slides.length}`; };
