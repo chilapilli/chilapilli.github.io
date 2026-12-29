@@ -992,30 +992,20 @@
       const pad = add("rect", { "stroke-width": 2.6 }), hint = add("text", { "text-anchor": "middle" }), ink = add("path", { "stroke-width": 9 }), verdict = add("text"), jokes = [add("text"), add("text")], label = add("text"); hint.textContent = "draw something here"; label.textContent = "What it’s looking at";
       const bars = [0, 1, 2].map(() => ({ name: add("text"), back: add("rect", { fill: "#fff", "fill-opacity": 0.2, stroke: "none" }), bar: add("rect", { fill: "#3dff8b", stroke: "none" }), odds: add("text") }));
       const tiles = add("path", { fill: "#fff", "fill-opacity": 0.1, stroke: "none" }), glow = [0.3, 0.6, 1].map(o => add("path", { fill: "#3dff8b", "fill-opacity": o, stroke: "none" }));
-      const O = (x, y, a, b, f = 0, t = 1) => range(f, t, 30).map(u => [x + a * Math.cos(2 * Math.PI * u), y + b * Math.sin(2 * Math.PI * u)]), path = (...p) => p.slice(1).flatMap((q, i) => range(0, 1, 10).map(u => [p[i][0] + (q[0] - p[i][0]) * u, p[i][1] + (q[1] - p[i][1]) * u]));
-      const DEMO = [
-        [O(0, 0, 100, 100), path([-34, -45], [-34, -15]), path([34, -45], [34, -15]), O(0, 14, 52, 44, 0.5, 0)],
-        [path([-85, -95], [85, -95], [42, 90], [-42, 90], [-85, -95]), path([0, -95], [0, -135]), path([0, 90], [0, 135]), path([-66, -40], [66, -46]), path([-54, 18], [54, 12])],
-        [O(0, 0, 100, 100), path([-34, -40], [-34, -15]), path([34, -40], [34, -15]), O(0, 70, 48, 40, 0.5, 1)]
-      ];
-      let strokes = [], drawing = false, touched = false, time = 0, area, size, stale = true, wait = 0, seen = null, odds = null, who = -1, line_ = "", turn = 0, before = -1;
+      let strokes = [], drawing = false, area, size, stale = true, wait = 0, seen = null, odds = null, who = -1, line_ = "", turn = 0;
       box.addEventListener("pointerdown", e => {
         const svg = e.target.closest("svg"); if (!svg || e.button || !area) return;
         if (size.gx < area[0] || size.gx > area[1] || size.gy < area[2] || size.gy > area[3]) return;
-        svg.setPointerCapture(e.pointerId); if (!touched) { touched = true; strokes = []; odds = seen = null; who = -1; } drawing = true; strokes.push([spot()]); stale = true; wake();
+        svg.setPointerCapture(e.pointerId); drawing = true; strokes.push([spot()]); stale = true; wake();
       });
       const spot = () => [clamp(size.gx, area[0] + 6, area[1] - 6), clamp(size.gy, area[2] + 6, area[3] - 6)];
       box.addEventListener("pointermove", () => { if (!drawing) return; const p = spot(), s = strokes[strokes.length - 1], q = s[s.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 4) { s.push(p); stale = true; } wake(); });
       for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, () => { drawing = false; stale = true; wake(); });
-      box.querySelector("button").addEventListener("click", () => { touched = true; strokes = []; odds = seen = null; who = -1; wake(); });
+      box.querySelector("button").addEventListener("click", () => { strokes = []; odds = seen = null; who = -1; wake(); });
       return { home: () => [0, 0], draw(s, x, y, dt) {
         const wide = s.half > 420, next = wide ? [-s.half + 125, -s.half + 125 + Math.min(560, s.half * 0.8), -205, 205] : [-s.half + 12, s.half - 12, -218, 84];
         if (area && next.some((v, i) => v !== area[i])) { strokes = []; odds = seen = null; who = -1; }
         area = next; size = s; const [l, r, t, b] = area, L = wide ? r + 50 : l, R = wide ? s.half - 125 : r;
-        if (!touched) {      // until someone draws, it draws for itself
-          time += dt; const n = Math.floor(time / 4.5) % DEMO.length, all = DEMO[n], total = all.reduce((a, p) => a + p.length, 0); let left = still.matches ? total : Math.ceil(total * clamp((time % 4.5) / 1.9, 0.02, 1)); if (n !== before) { before = n; who = -1; odds = seen = null; }
-          const k = wide ? 1.2 : 0.95; strokes = all.map(p => { const q = p.slice(0, Math.max(0, left)); left -= p.length; return q.map(v => [(l + r) / 2 + v[0] * k, (t + b) / 2 + v[1] * k]); }).filter(q => q.length); stale = true;
-        }
         const put = (e, text, px, py, font, fill = "#fff") => { e.textContent = text; e.setAttribute("x", px); e.setAttribute("y", py); e.setAttribute("style", `font-size:${font}px;fill:${fill}`); }, rect = (e, a, c, w, h) => { e.setAttribute("x", a); e.setAttribute("y", c); e.setAttribute("width", Math.max(0, w)); e.setAttribute("height", h); };
         wait -= dt; const big = strokes.length && (all => Math.max(...all.map(p => p[0])) - Math.min(...all.map(p => p[0])) + Math.max(...all.map(p => p[1])) - Math.min(...all.map(p => p[1])))(strokes.flat()) > 40;
         if (stale && big && (wait <= 0 || !dt)) {
@@ -1036,7 +1026,7 @@
           for (let i = 0; i < 400; i++) { const v = seen[i * 8 + f] / top; if (v > 0.15) paint[v > 0.7 ? 2 : v > 0.4 ? 1 : 0] += `M${(ox + (i % 20) * one).toFixed(1)} ${(oy + Math.floor(i / 20) * one).toFixed(1)}h${one.toFixed(2)}v${one.toFixed(2)}h${-one.toFixed(2)}Z`; }
         }
         tiles.setAttribute("d", base); glow.forEach((e, i) => e.setAttribute("d", paint[i] || "M0 0"));
-        return !touched && !still.matches || stale && big;
+        return stale && big;
       } };
     },
 
