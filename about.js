@@ -82,7 +82,7 @@
       on("path", { d: "M-8 -26L6 -12M6 -26L-8 -12", stroke: "#f0c9a4", "stroke-width": 7 });
       const tears = [18, 45].map(x => { const e = on("path", { d: "M0 -7C3 -2 5 0 5 3A5 5 0 0 1 -5 3C-5 0 -3 -2 0 -7Z", fill: "#5ab1ff", "stroke-width": 1.5 }); return { e, x }; });
       const gauge = add("path", { "stroke-width": 9, opacity: 0.25 }), tank = add("path", { "stroke-width": 9 }), fuel = add("text"); fuel.textContent = "fuel";
-      const TANK = 14000; let again = 0, cloudAt = null, chased = false, half = 0, path, km, at, head, been, flown, loop, landed = 0, clock = 0, fall = null, crashed = 0, puff = 0, arrival = "";
+      const TANK = 32000; let again = 0, cloudAt = null, chased = false, half = 0, path, km, at, head, been, flown, loop, landed = 0, clock = 0, fall = null, crashed = 0, puff = 0, arrival = "";
       const depart = () => { at = [...path[0]]; head = Math.atan2(path[6][1] - at[1], path[6][0] - at[0]); been = [[...at]]; flown = loop = 0; fall = null; crashed = 0; chased = false; };
       return { home: () => [0, 0], draw(s, x, y, dt, active) {
         const wide = s.half > 420;
@@ -150,7 +150,7 @@
         if (ghost) { spot.setAttribute("cx", c[0]); spot.setAttribute("cy", c[1] + (wide ? 58 : 84)); spot.setAttribute("r", 34 - 12 * pinch); }
         storm.setAttribute("opacity", cloudAt ? 1 : shown); storm.setAttribute("transform", `translate(${c[0]} ${c[1]}) scale(${puffy})`); bolt.setAttribute("opacity", near > 0.3 && Math.sin(clock * 26) > -0.2 ? 1 : 0);
         const trip = v => (Math.round(v / 100) * 100).toLocaleString("en-GB");
-        say.textContent = crashed > 0 ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? arrival : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : chased && flown > 0.5 * TANK ? "This is your captain. We’re a bit lost" : ghost ? "You’re the cloud. Chase the plane" : there ? `${trip(flown)} km flown` : "";
+        say.textContent = crashed > 0 ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? arrival : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : chased && flown > 0.35 * TANK ? "This is your captain. We’re a bit lost" : ghost ? "You’re the cloud. Chase the plane" : there ? `${trip(flown)} km flown` : "";
         return !still.matches;
       } };
     },
