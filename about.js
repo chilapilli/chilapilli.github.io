@@ -68,6 +68,10 @@
       const plane = add("path", { class: "ball", d: "M27 0C27 -4 22 -5 17 -5L6 -5L-6 -25L-12 -25L-6 -5L-17 -5L-23 -12L-27 -12L-24 0L-27 12L-23 12L-17 5L-6 5L-12 25L-6 25L6 5L17 5C22 5 27 4 27 0Z" });
       const storm = add("g"), bolt = add("path", { d: "M4 16L-10 38H1L-6 58L16 31H5L13 16Z", fill: "#ffd84d", stroke: "#111", "stroke-width": 2.5 }), cloud = add("path", { d: "M-34 20C-54 20 -54 -6 -36 -8C-36 -30 -8 -36 2 -20C16 -32 38 -20 34 -4C52 -4 52 20 34 20Z", fill: "#aeb4bd", stroke: "#111", "stroke-width": 3 });
       const face = add("path", { d: "M-15 -4L-7 0M15 -4L7 0M-10 5h0M10 5h0M-6 14Q0 9 6 14", stroke: "#111", "stroke-width": 3 }); storm.append(bolt, cloud, face);
+      // until someone plays, a hand shows how: it pinches the cloud and drags it at the plane
+      const hand = add("g", { opacity: 0 }), limbs = ["#111", "#fff"].flatMap((stroke, n) => [[42, "M84 84L122 138"], [50, "M70 60L82 76"], [21, ""], [20, ""]].map(([w, d]) => { const e = add("path", { d, fill: "none", stroke, "stroke-width": w + (n ? 0 : 8), "stroke-linecap": "round", "stroke-linejoin": "round" }); hand.append(e); return e; }));
+      hand.append(add("path", { d: "M72 42Q88 40 94 52M84 58Q98 57 102 68M92 74Q104 74 106 84", fill: "none", stroke: "#111", "stroke-width": 3.5, "stroke-linecap": "round" }));
+      const index = [limbs[2], limbs[6]], thumb0 = [limbs[3], limbs[7]], TURN = 6; let played = false, demo = 0, from = null, ghost = null;
       const say = add("text", { "text-anchor": "middle", y: 206, style: "stroke:#111;stroke-width:9px;paint-order:stroke;font-size:24px" });
       const smoke = add("g"), puffs = range(0, 11, 11).map(n => { const e = add("circle", { fill: n % 3 ? "#8d9198" : "#c9ccd1", stroke: "none", opacity: 0 }); smoke.append(e); return { e, x: 0, y: 0, age: 9 }; });
       const sad = add("g", { opacity: 0 }), on = (tag, a) => { const e = add(tag, { stroke: "#111", "stroke-width": 3, ...a }); sad.append(e); return e; };      // the same plane from the side, feeling sorry for itself
@@ -100,7 +104,17 @@
         const k = wide ? 1 : 0.68, thumb = !!s.touch, puffy = thumb ? 1.3 : k;
         // under a finger the cloud is bigger, floats above the fingertip, and stays where it was left
         if (active) { const to = thumb ? [s.gx, Math.max(-196, s.gy - 84 * (1 - clamp((s.gy - 80) / 150, 0, 1)))] : [s.gx, s.gy], u = thumb && cloudAt ? 1 - Math.exp(-16 * dt) : 1; cloudAt = cloudAt ? [0, 1].map(i => cloudAt[i] + (to[i] - cloudAt[i]) * u) : to; } else if (!thumb) cloudAt = null;
-        const there = !!cloudAt, c = cloudAt || [0, 0], dx = there ? at[0] - c[0] : 1e4, dy = there ? at[1] - c[1] : 0, far = Math.hypot(dx, dy) || 1, near = clamp(1 - far / (thumb ? 185 : 190 * k), 0, 1); if (near > 0.3) chased = true;
+        if (active) played = true;
+        const u = demo - 0.8, ease = v => { const q = clamp(v, 0, 1); return q * q * (3 - 2 * q); }, pinch = ease(u / 0.35) * (1 - ease((u - 2.7) / 0.35));
+        if (played || still.matches || crashed > 0 || fall || landed > 0) { ghost = null; demo = 0; }
+        else {
+          demo += dt; if (demo > TURN) { demo = 0; ghost = null; }
+          if (u > 0 && !ghost) { const side = at[0] > half - 260 * k ? -1 : 1; from = [clamp(at[0] + side * 185 * k, 60 - half, half - 120 * k), clamp(at[1] + 120 * k, -120, 90)]; ghost = [...from]; }
+          if (ghost && u > 0.4 && u < 2.7) { const gx = at[0] - ghost[0], gy = at[1] - ghost[1], g = Math.hypot(gx, gy) || 1, go = Math.min(Math.max(0, g - 80 * k), 105 * k * dt); ghost[0] += gx / g * go; ghost[1] += gy / g * go; }
+          flown = Math.min(flown, TANK * 0.8);
+        }
+        const shown = ghost ? ease(u / 0.3) * (1 - ease((u - 3.3) / 0.5)) : 0; if (ghost && u > 3.8) ghost = null;
+        const there = !!cloudAt || !!ghost, c = cloudAt || ghost || [0, 0], dx = there ? at[0] - c[0] : 1e4, dy = there ? at[1] - c[1] : 0, far = Math.hypot(dx, dy) || 1, near = clamp(1 - far / (thumb ? 185 : 190 * k), 0, 1); if (near > 0.3 && played) chased = true;
         if (dt && !still.matches) {
           clock += dt;
           for (const p of puffs) p.age += dt;
@@ -131,9 +145,11 @@
         if (down) { const jolt = luton ? 0 : Math.exp(-5 * t) * Math.cos(t * 22), grow = luton ? Math.min(1, t * 4) : 1, sob = 1 + 0.03 * Math.sin(t * 11); sad.setAttribute("transform", `translate(${at[0] + (luton ? 84 * k : 0)} ${at[1] + 8}) rotate(${luton ? 0 : 9 + 12 * jolt}) scale(${1.15 * k * grow * (1 + 0.2 * jolt)} ${1.15 * k * grow * (sob - 0.25 * jolt)})`); lip.setAttribute("d", `M24 19Q${33 + 1.5 * Math.sin(t * 14)} 9 42 19`); tears.forEach((q, n) => { const u = (t * 0.9 + n * 0.5) % 1; q.e.setAttribute("transform", `translate(${q.x} ${4 + 34 * u * u}) scale(${Math.min(1, u * 5)})`); }); }
         puffs.forEach(p => { p.e.setAttribute("opacity", p.age < 1.3 ? 0.75 * (1 - p.age / 1.3) : 0); p.e.setAttribute("cx", p.x + 10 * Math.sin(p.age * 3 + p.x)); p.e.setAttribute("cy", p.y - 48 * p.age); p.e.setAttribute("r", (6 + 17 * p.age) * k); });
         const gl = (wide ? 28 : 14) - half, gw = wide ? 150 : 84, ink = low ? "#ff5b4a" : "#ffd84d"; fuel.setAttribute("x", gl - 4); fuel.setAttribute("y", -194); fuel.setAttribute("style", `stroke:#111;stroke-width:7px;paint-order:stroke;font-size:${wide ? 21 : 18}px`); gauge.setAttribute("d", `M${gl} -178h${gw}`); tank.setAttribute("d", `M${gl} -178h${Math.max(0.1, gw * left)}`); tank.setAttribute("stroke", ink); tank.setAttribute("opacity", low && left && Math.sin(clock * 12) < -0.3 ? 0.3 : 1);
-        storm.setAttribute("opacity", there ? 1 : 0); storm.setAttribute("transform", `translate(${c[0]} ${c[1]}) scale(${puffy})`); bolt.setAttribute("opacity", near > 0.3 && Math.sin(clock * 26) > -0.2 ? 1 : 0);
+        hand.setAttribute("opacity", cloudAt ? 0 : shown);
+        if (ghost) { const gap = 15 * (1 - pinch), hk = wide ? 1 : 0.85; hand.setAttribute("transform", `translate(${c[0] + 22 * puffy} ${c[1] + 16 * puffy}) scale(${hk})`); index.forEach(e => e.setAttribute("d", `M66 44Q${40 + gap * 0.3} ${2 - gap * 1.4} ${7 + gap * 0.3} ${-3 - gap}`)); thumb0.forEach(e => e.setAttribute("d", `M62 78Q${30 - gap * 0.4} ${62 + gap * 0.8} ${6 - gap * 0.4} ${17 + gap * 1.2}`)); }
+        storm.setAttribute("opacity", cloudAt ? 1 : shown); storm.setAttribute("transform", `translate(${c[0]} ${c[1]}) scale(${puffy})`); bolt.setAttribute("opacity", near > 0.3 && Math.sin(clock * 26) > -0.2 ? 1 : 0);
         const trip = v => (Math.round(v / 100) * 100).toLocaleString("en-GB");
-        say.textContent = crashed > 0 ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? arrival : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : chased && flown > 0.5 * TANK ? "This is your captain. We’re a bit lost" : there ? `${trip(flown)} km flown` : "";
+        say.textContent = crashed > 0 ? "Out of fuel. Look what you did" : fall ? "Mayday!" : landed > 0 ? arrival : loop > 0 ? "Missed me!" : low ? "This is your captain. We’re low on fuel" : chased && flown > 0.5 * TANK ? "This is your captain. We’re a bit lost" : ghost ? "You’re the cloud. Chase the plane" : there ? `${trip(flown)} km flown` : "";
         return !still.matches;
       } };
     },
